@@ -52,9 +52,31 @@
 | D-33 | **Alcance del asistente** en el mostrador | Pendiente grupo | Prototipo determinístico implementado: consulta precio, stock y medidas del catálogo; no modifica el ticket, no muestra costo/margen (D-28) ni ventas/reportes (D-04). Definir si puede agregar o modificar líneas y si el Vendedor puede ver bajo mínimo o métricas (depende de D-04 y D-12) | Alto |
 | D-34 | **Nombre "Ferrobot"** para el asistente | Pendiente grupo | Es nombre de trabajo del prototipo. No reemplaza a D-09: el grupo decide si el asistente lleva nombre propio y si ese nombre es parte de la identidad del sistema | Bajo |
 | D-35 | **Herramientas de IA de proceso** (`ub-mode`, `security-audit`, `rederive`) | Propuesta | Se instalan como skills globales de OpenCode, fuera del repo y sin dependencias para la demo. `ub-mode` como disciplina de TDD; `security-audit` para la etapa backend; `rederive` pendiente de `python3`. ECC y los 99 skills no se adoptan. Detalle en `docs/referencias-ia.md` | Bajo |
+| D-36 | **Integración de la rama `fran`** (esquema MySQL, seed y prototipo Python) | Pendiente grupo | Analizada en `docs/analisis-rama-fran.md`. No mergear tal cual: corregir el seed (salto de la variante 75, movimientos faltantes, 10 alertas ausentes, producto 6 mezclado), unificar el catálogo con el frontend y decidir MySQL local vs. SQLite | Alto |
+
+## Implementado en el prototipo (05/12/2026)
+
+> Estas piezas existen en la demo, pero **no cierran** las decisiones: el grupo
+> todavía tiene que aprobarlas. El detalle técnico está en `CONTEXT.md`.
+
+- **D-03:** login simulado `admin/demo` y `vendedor/demo`; sesión en `sessionStorage`; sin backend.
+- **D-04:** propuesta aplicada en la demo: Administración ve todo; Mostrador solo POS y Ayuda.
+- **D-05:** navegación por estado, sin router; permisos centralizados en `AppRoot.navigate`.
+- **D-06:** CSS Modules + tokens, sin dependencias nuevas.
+- **D-10:** proveedores como pestaña de Inventario.
+- **D-12:** stock mínimo por variante.
+- **D-13:** Efectivo, Transferencia y Tarjeta; comprobante interno sin validez fiscal.
+- **D-16:** sin test runner; `npm run build` y `npm run lint` son el único gate.
+- **D-27:** backups JSON y ayuda funcional implementados como prototipo.
+- **D-29/D-30:** marca y descripción cargadas en el mock; la imagen sigue reemplazada por una estampa de dos letras.
+- **D-31:** cantidad editable en la línea del ticket (aprobada por Guille).
+- **D-33:** Ferrobot determinístico, solo catálogo, sin modificar la nota de venta.
 
 ## Pendientes de verificación técnica
 
 - D-14: confirmar si la versión de MySQL que van a instalar soporta `VECTOR` y `VECTOR_DISTANCE` sin HeatWave.
 - D-15: confirmar qué modelo genera los embeddings y dónde corre (Ollama local).
 - Hardware de demo: MySQL + Node + Chrome + Ollama en la misma máquina.
+- MySQL no está instalado en la PC actual: el `schema.sql` y el `seed.sql` de `fran` todavía no se ejecutaron contra un servidor real.
+- Antes de publicar: sacar `ferreteria.db` del repo, quitar los correos de docentes de `.agents` y agregar la base SQLite al `.gitignore`.
+- D-16: no hay test runner; build y lint no cubren el flujo de venta ni la restauración de backups.

@@ -1,10 +1,10 @@
 # CONTEXT — Ferretería POS (Taller de Integración)
 
-> Documento de contexto para retomar el proyecto en cualquier sesión. Actualizado: 25/11/2026.
+> Documento de contexto para retomar el proyecto en cualquier sesión. Actualizado: 05/12/2026.
 
 ## Visión general
 
-Sistema de **gestión de inventario y punto de venta (POS) para ferretería**, con un **asistente de IA conversacional** como diferencial. Materia: Taller de Integración (Analista en Sistemas, UADER). Etapa actual: **diseño de frontend / identidad visual**. Backend, BD y autenticación **no iniciados**.
+Sistema de **gestión de inventario y punto de venta (POS) para ferretería**, con un **asistente de IA conversacional** como diferencial. Materia: Taller de Integración (Analista en Sistemas, UADER). Etapa actual: **prototipo de frontend completo con datos mock**. Backend, BD y autenticación real **no iniciados**.
 
 Problema que resuelve (informe, §2.2):
 1. Variantes difíciles de controlar (medidas, materiales, diámetros) → planillas manuales.
@@ -24,14 +24,14 @@ Regularidad: **aprobada**. Falta la instancia de **evaluación final del softwar
 
 ## Módulos (informe §5)
 
-| Módulo | Caso de uso | Actor | Depende de |
+| Módulo | Caso de uso | Actor | Estado en el prototipo |
 |---|---|---|---|
-| Punto de Venta (POS) | CU-01 | Vendedor | Catálogo e Inventario |
-| Asistente de IA | CU-02 | Vendedor | Catálogo e Inventario |
-| Reportes y Alertas | CU-03 | Administrador | POS e Inventario |
-| Catálogo e Inventario | CU-04 | Administrador | — |
-| Backups | (sin CU en §5, exigido por cátedra) | sin definir | — |
-| Ayuda / Documentación | (sin CU en §5, exigido por cátedra) | sin definir | — |
+| Punto de Venta (POS) | CU-01 | Vendedor | Completo con datos mock |
+| Asistente de IA | CU-02 | Vendedor | Ferrobot determinístico, solo catálogo |
+| Reportes y Alertas | CU-03 | Administrador | Tres reportes, CSV e impresión |
+| Catálogo e Inventario | CU-04 | Administrador | ABM de productos, variantes y proveedores |
+| Backups | (exigido por cátedra) | Administrador | JSON descargable y restaurable |
+| Ayuda / Documentación | (exigido por cátedra) | Todos | Guía, atajos, alcance y glosario |
 
 ## Stack definido en el informe
 
@@ -61,29 +61,60 @@ Del texto (no de los diagramas, que son imágenes): `productos`, `variantes`, `c
 - **Compila** (`npm run build` OK), **lint limpio** (`npm run lint`) y corre en `http://localhost:5173/`.
 - Sin dependencias agregadas al template: sin router, sin librería de UI, sin tests.
 - **Es repositorio git** con remoto `origin` = `https://github.com/telliGS/ferrobot`.
-  Commit inicial `58b8357`; ramas `main` y `devstelli` publicadas con upstream.
+  Rama de trabajo actual: `devstelli`. `main` no se tocó.
 - `.gitignore` excluye `node_modules`, `dist`, `.playwright-mcp/`, `.impeccable/`, `.rederive/`
   y archivos `.env`. `README.md` es propio del proyecto (ya no el template de Vite).
-- Documentación de apoyo: `docs/decisiones.md`, `docs/seguridad.md` (checklist para la etapa backend)
-  y `docs/referencias-ia.md` (herramientas de IA evaluadas).
+- Documentación de apoyo: `docs/decisiones.md`, `docs/seguridad.md` (checklist para la etapa backend),
+  `docs/referencias-ia.md` (herramientas de IA evaluadas) y `docs/analisis-rama-fran.md`
+  (qué trae la rama de Francisco, qué corregir y qué decidir).
 
-## Estado de la UI (25/11/2026)
+## Cómo entrar a la demo
+
+```powershell
+npm install
+npm run dev
+```
+
+Abrir `http://localhost:5173/`.
+
+| Usuario | Clave | Rol | Rutas |
+|---|---|---|---|
+| `admin` | `demo` | Administración | POS, Tablero, Inventario, Reportes, Backups, Ayuda |
+| `vendedor` | `demo` | Mostrador | POS y Ayuda |
+
+- La sesión se guarda en `sessionStorage` (`ferrobot.session.v1`); recargar no la pierde.
+- El **estado del store vive en memoria**: al recargar, el catálogo, las ventas y los
+  movimientos vuelven al mock inicial. No hay persistencia real.
+- Las credenciales son de demostración y no protegen ningún dato real (D-03).
+
+## Estado de la UI (05/12/2026)
 
 Dirección visual: **Nonio** (metrología de taller). Contrato completo en `DESIGN.md`.
 
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tokens y base | `src/styles/tokens.css`, `base.css` | listo |
-| Riel + banda de guía | `src/components/AppShell.tsx` | listo |
+| Riel + banda de guía | `src/components/AppShell.tsx` | listo; riel por rol |
+| Marca geométrica | `src/components/BrandMark.tsx` | provisional hasta D-09 |
 | Arranque (nonio) | `src/components/BootDial.tsx` | listo; invisible si el SO tiene movimiento reducido |
-| POS completo | `src/views/PosView.tsx` | listo con datos mock |
-| Comprobante | `src/components/ReceiptSheet.tsx` | listo, con trampa de foco e impresión |
-| Datos ficticios | `src/data/catalog.ts` (12 productos, ~45 variantes, marca y descripción) | listo |
-| Búsqueda y stock | `src/lib/search.ts` | listo |
-| Formato es-AR | `src/lib/format.ts` | listo |
-| Ferrobot: motor | `src/lib/ferrobot.ts` | listo; determinístico, solo catálogo |
-| Ferrobot: conversación | `src/lib/useFerrobot.ts` | listo; turnos, borrador y consulta simulada de 320 ms |
-| Ferrobot: panel | `src/components/FerrobotPanel.tsx` + `.module.css` | listo; no modal, tarjetas y "Ver en el catálogo" |
+| Login | `src/views/LoginView.tsx` | simulado, dos perfiles |
+| Raíz y navegación | `src/app/AppRoot.tsx`, `src/app/chrome.ts` | sesión, rutas y atajos |
+| Store compartido | `src/store/` | tipos, reducer, estado inicial, selectores y provider |
+| POS completo | `src/views/PosView.tsx` | búsqueda, nota persistente, cobro y comprobante |
+| Comprobante | `src/components/ReceiptSheet.tsx` | trampa de foco e impresión |
+| Tablero | `src/views/DashboardView.tsx` | métricas, 7 días, alertas y últimas ventas |
+| Inventario | `src/views/InventoryView.tsx` | ABM de productos, variantes y proveedores |
+| Reportes | `src/views/ReportsView.tsx` | ventas, stock crítico y rotación; CSV e impresión |
+| Backups | `src/views/BackupsView.tsx` | descarga y restauración validada |
+| Ayuda | `src/views/HelpView.tsx` | guía, atajos por rol, FAQ y glosario |
+| Datos ficticios | `src/data/catalog.ts`, `history.ts`, `shop.ts` | 12 productos, 46 variantes, 8 ventas, 27 movimientos, 6 proveedores, 5 backups, 2 usuarios |
+| Búsqueda y stock | `src/lib/search.ts` | busca por nombre, código o medida |
+| Formato es-AR | `src/lib/format.ts` | moneda, fecha y cantidades |
+| Ferrobot: motor | `src/lib/ferrobot.ts` | determinístico, parametrizado por catálogo |
+| Ferrobot: conversación | `src/lib/useFerrobot.ts` | turnos, borrador y consulta simulada de 320 ms |
+| Ferrobot: panel | `src/components/FerrobotPanel.tsx` | no modal, tarjetas y "Ver en el catálogo" |
+| CSV | `src/lib/csv.ts` | BOM UTF-8 y separador `;` |
+| Backup JSON | `src/lib/backup.ts` | formato versionado, validación y restauración |
 
 Cada producto lleva `brand` (D-29), `description` para el asistente (D-25) y `image` opcional (D-30).
 Mientras D-30 no se resuelva, la fila muestra una **estampa de dos letras** de la marca en lugar de foto.
@@ -94,7 +125,16 @@ en vivo, recorta al stock y `Escape` revierte. Se conservan `−` / `+`.
 La rueda de medidas se probó y se descartó (Guille): no deja ver la escalera completa ni volver a
 una medida anterior sin recorrer las intermedias. Queda la **fila que se abre** con la regla completa.
 
-### Asistente Ferrobot (24/11/2026)
+### Store y flujo de venta
+
+- `src/store/` concentra catálogo, ticket, ventas, movimientos, proveedores, backups y sesión.
+- El ticket **ya no vive en `PosView`**: sobrevive a la navegación entre módulos.
+- Al cobrar: se descuenta stock, se registran movimientos, se emite el comprobante y avanza el
+  número de comprobante (mock inicial: próximo 43).
+- El precio de la línea se congela al agregarla: un cambio posterior de precio no altera el ticket.
+- Ferrobot consulta el **catálogo vivo** del store: después de una venta informa el stock actual.
+
+### Ferrobot
 
 - Abre con `F5` o con el riel **IA**; `Escape` (desde cualquier control) o `F5` cierran y devuelven el
   foco al buscador. Al abrir, el foco cae en el campo de consulta.
@@ -106,25 +146,90 @@ una medida anterior sin recorrer las intermedias. Queda la **fila que se abre** 
   y enfoca el buscador.
 - Motor determinístico local: solo catálogo; no toca el ticket, no muestra costo/margen (D-28) ni
   ventas/reportes (D-04), y no inventa precios ni stock. Alcance y nombre: D-33/D-34.
-- Probado con teclado real (Playwright): `F5` abre y enfoca el campo; `Escape` cierra y devuelve el
-  foco al buscador; el riel IA reabre y actualiza `aria-expanded`; "Ver en el catálogo" deja la variante
-  exacta en el buscador. Consultas: `clavo 2`, `5/16`, bajo mínimo, sin stock, "agregá", "cobrame",
-  "¿qué falta?", "agotado" y fuera de alcance. Responsive a 1447×904, 1200×820 y 700×820. Consola limpia.
-- Cantidad del segundo artículo: verificada con teclado real. Escribir `7` actualiza solo esa línea y el
-  total; `Escape` vuelve a la cantidad anterior; `Enter` confirma. No se reprodujo el bug reportado.
-- Checklist de seguridad para la etapa backend: `docs/seguridad.md`.
+- Consultas probadas: `clavo 2`, `5/16`, bajo mínimo, sin stock, "agregá", "cobrame", "¿qué falta?",
+  "agotado" y fuera de alcance.
 
-Probado en navegador a 1366×768, 1296×904, 1200×760 y 700×820: sin desborde, sin errores de consola.
-Entre 1201 y 1266 px el nombre más largo se envuelve en dos líneas (fila de 72 px); desde 1267 vuelve
-a una sola línea y 57 px. A ≤720 px rige la misma regla de dos líneas: a 700 px “Tornillo autoperforante
-punta mecha” y “Sellador acrílico interior” se leen completos, sin elipsis ni desborde horizontal.
+### Navegación, roles y atajos
 
-La fila activa se mantiene a la vista al recorrer con `↓`/`↑` (`scrollIntoView` con `block: 'nearest'`):
-con listas más largas que el catálogo, la selección no puede quedar fuera de la ventana.
+- Navegación por **estado**, sin router (D-05 sigue pendiente). Los permisos se aplican en
+  `AppRoot.navigate`: un enlace interno no puede abrir una ruta que el rol no tiene.
+- Administración: todas las rutas. Mostrador: solo `pos` y `help`.
+- Atajos: `F1` POS, `F2` buscador, `F3` Inventario, `F4` Reportes, `F5` Ferrobot, `F6` Ayuda,
+  `F7` Tablero, `F8` Backups. `Ctrl+Enter` cobra; `Esc` cierra.
+- En Ayuda, los atajos de administración se marcan como "solo administración" cuando el usuario
+  es vendedor, y el botón "Abrir Inventario" no se muestra.
 
-Flujo verificado por teclado: buscar → `↓` → `←/→` medida → `Enter` agrega → `Ctrl+Enter` cobra.
+## Verificación (05/12/2026)
 
-## Herramientas de proceso (25/11/2026)
+- `npm run build` y `npm run lint` verdes después del fix de `bestVariant` y del ajuste responsive.
+- Navegador (1447×904): Tablero con 19 alertas (2 sin stock, 17 bajo mínimo), 8 ventas y consola limpia.
+- POS: `clavo 2` selecciona la variante de 2" ($24, 150 unidades); `Enter` agrega; `Ctrl+Enter`
+  cobra el comprobante 43 y deja el siguiente en 44; el ticket sobrevive a `F3` → `F1`; el stock
+  pasa de 150 a 149 y Ferrobot informa 149.
+- Ferrobot: responde la variante exacta con precio, stock y mínimo; "Ver en el catálogo" cierra el
+  panel, busca por código y deja la variante seleccionada.
+- Inventario: ajuste 149 → 150 con aviso y movimiento; alta "Mazo de goma" (`TEST-900`, 500 g,
+  $8.500, stock 6); baja lógica, filtro "Archivados" y reactivación; 6 proveedores.
+- Reportes: 9 ventas tras la prueba, total $232.524, 764 artículos; CSV con BOM, `;` y totales
+  crudos; hoja imprimible presente.
+- Backups: JSON de 31.328 bytes con 13 productos, 47 variantes, 9 ventas, 30 movimientos y próximo
+  44; archivo inválido muestra "El archivo no es JSON válido."; restauración confirmada e historial
+  de 7 copias.
+- Roles: como vendedor solo aparecen POS y Ayuda; los atajos de administración quedan marcados.
+
+### Responsive
+
+Probado con un iframe de ancho controlado (la ventana del navegador está maximizada y `resizeTo`
+no cambia el ancho):
+
+| Ancho | Resultado |
+|---:|---|
+| 1447 | POS en dos columnas (catálogo + ticket); sin desborde |
+| 1200 | POS apila catálogo y nota; con Ferrobot abierto, 748 + 380 px |
+| 1081–1200 | Fila de una línea; nombres largos en dos líneas con Ferrobot abierto |
+| 901–1080 | Con Ferrobot abierto, fila en dos bandas (identidad arriba, datos abajo); sin desborde |
+| 900 | POS a ancho completo; fila de una línea |
+| 721 | Sin desborde de página; nombres con elipsis |
+| ≤720 | Nombres en dos líneas; Ferrobot ocupa el ancho del POS |
+
+- En todas las vistas, `document.documentElement.scrollWidth` coincide con el ancho del viewport.
+- La tabla de Inventario usa scroll horizontal interno (`overflow-x: auto`), no desborda la página.
+- A 901 px con Ferrobot abierto, la fila pasó de 472 px mínimos a dos bandas para no perder el
+  nombre ni el botón AGREGAR.
+
+## Decisiones implementadas en el prototipo (sujetas a aprobación)
+
+Ninguna de estas reemplaza al registro `docs/decisiones.md`; son el estado **de la demo**, no una
+decisión del grupo.
+
+- **D-03:** login simulado con dos perfiles; capa de sesión reemplazable.
+- **D-04:** propuesta de permisos: Administración ve todo; Mostrador solo POS y Ayuda.
+- **D-05:** navegación por estado mientras el router definitivo sigue pendiente.
+- **D-06:** CSS Modules + tokens, sin dependencias nuevas.
+- **D-10:** proveedores como pestaña dentro de Inventario.
+- **D-12:** stock mínimo por variante.
+- **D-13:** formas de pago Efectivo, Transferencia y Tarjeta; comprobante interno sin validez fiscal.
+- **D-27:** backups y ayuda implementados como prototipo.
+- **D-31:** cantidad editable en la línea del ticket.
+- **D-33:** Ferrobot solo consulta el catálogo; no modifica la nota de venta.
+
+## Rama `fran`
+
+`docs/analisis-rama-fran.md` resume la rama de Francisco: esquema MySQL, seed masivo, permisos,
+prototipo Python y skill del proyecto. **No se mergeó** en `devstelli` ni en `main`.
+
+Hallazgos principales:
+- El seed tiene 26 productos y 80 variantes; el frontend, 12 y 46. Solo 4 productos coinciden.
+- La variante 75 salta de 60 a 52 (faltan 8 unidades); 67 de 80 variantes con stock no tienen
+  movimientos; 10 variantes bajo mínimo no generan alerta y la 26 tiene alerta estando OK.
+- El producto 6 mezcla dos palas, un martillo y una maza.
+- `ferreteria.db` está versionado y `.agents` incluye correos de docentes en un repo público.
+- Los hashes de contraseña son placeholders: el login no funciona tal cual.
+
+Recomendación: integrar en una rama de trabajo, corregir el seed con un script, unificar el catálogo
+y recién después abrir un PR a `main` cuando el grupo apruebe.
+
+## Herramientas de proceso (05/12/2026)
 
 Ninguna de estas herramientas forma parte del entregable ni agrega dependencias al `package.json`:
 son skills globales de OpenCode, instaladas fuera del repositorio.
@@ -149,19 +254,19 @@ son skills globales de OpenCode, instaladas fuera del repositorio.
 Criterio: se toma lo que ayuda a **vender más rápido y con menos errores**. Todo lo que sea
 decoración con movimiento queda fuera del POS; si se usa, va en la ayuda o en el asistente.
 
-## Rutas propuestas (del usuario, no del informe)
+## Rutas del prototipo
 
 ```
-/            login (simulado en esta etapa)
-/dashboard   métricas + alertas
+/            login simulado (estado, sin URL)
+/dashboard   métricas + alertas [Admin]
 /pos         POS [Vendedor/Admin]
 /inventory   catálogo y variantes [Admin]
 /reports     reportes exportables [Admin]
 /backups     copias de seguridad [Admin]
-/help        guía funcional
+/help        guía funcional [Vendedor/Admin]
 ```
 
-Navbar: usuario logueado, estado del asistente (Groq nube / Ollama local / offline), botón del asistente.
+La navegación es por estado: las rutas son conceptuales y no cambian la URL.
 
 ## Riesgos abiertos
 
@@ -171,6 +276,8 @@ Navbar: usuario logueado, estado del asistente (Groq nube / Ollama local / offli
 4. **Demo local**: Groq depende de internet; el camino de demo debe ser Ollama. Verificar que la PC de demo soporte MySQL + Node + Chrome + Ollama.
 5. **MER incompleto**: no incluye usuarios/roles (aunque hay auth por roles), ni movimientos de stock, ni alertas.
 6. **Identidad visual definida (Nonio); falta nombre y logo aprobados** por el grupo (D-09).
+7. **Sin test runner** (D-16): build y lint no reemplazan pruebas E2E.
+8. **Git de la cátedra**: falta pedir acceso; `telliGS/ferrobot` no es el repositorio institucional.
 
 ## Decisiones pendientes
 
@@ -186,6 +293,7 @@ Navbar: usuario logueado, estado del asistente (Groq nube / Ollama local / offli
 - Estrategia de estilos (CSS Modules + tokens vs. Tailwind) y de iconos/fuentes (self-hosted por el requisito offline).
 - Router definitivo (`react-router-dom` vs. navegación por estado).
 - Alcance del asistente (D-33) y nombre "Ferrobot" (D-34).
+- Integración de la rama `fran`: MySQL vs. SQLite, catálogo fuente de verdad y corrección del seed.
 - Herramientas de IA para el proceso: `ub-mode` y `security-audit` instaladas como skills globales;
   ECC, `rederive` y los repos de 99 skills, no adoptados. Ver `docs/referencias-ia.md`.
 
@@ -196,6 +304,7 @@ npm install
 npm run dev
 npm run build
 npm run lint
+npm run preview
 ```
 
 ## Fuentes
