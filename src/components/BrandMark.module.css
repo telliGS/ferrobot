@@ -1,0 +1,70 @@
+.mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  color: var(--ink);
+}
+
+.mark[data-size='sm'] {
+  width: 26px;
+  height: 26px;
+}
+
+.mark[data-size='lg'] {
+  width: 64px;
+  height: 64px;
+}
+
+.ring {
+  position: absolute;
+  inset: 12%;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  opacity: 0.55;
+}
+
+.crossH,
+.crossV {
+  position: absolute;
+  background: currentcolor;
+}
+
+.crossH {
+  width: 64%;
+  height: 1px;
+}
+
+.crossV {
+  width: 1px;
+  height: 64%;
+}
+
+.dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: var(--live);
+}
+
+.tickTop,
+.tickBottom {
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  height: 10%;
+  background: currentcolor;
+  opacity: 0.5;
+}
+
+.tickTop {
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.tickBottom {
+  bottom: 0;
+  transform: translateX(-50%);
+}

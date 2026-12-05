@@ -178,4 +178,22 @@ kbd {
     border: 0;
     background: #fff;
   }
+
+  [data-print-report],
+  [data-print-report] * {
+    visibility: visible !important;
+  }
+
+  [data-print-report] {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 12mm;
+    overflow: visible;
+    border: 0;
+    background: #fff;
+  }
 }

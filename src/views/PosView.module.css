@@ -929,6 +929,45 @@
   }
 }
 
+/* 901–1080 con el panel abierto: el catálogo pierde 380 px y la fila de una
+   línea no alcanza para el nombre (necesita ~544 px y quedan 449–628). Pasa a
+   dos bandas: identidad arriba y datos abajo, con precio y AGREGAR a la
+   derecha. La fila activa suma la escala como tercera banda. Desde 1081 la
+   fila vuelve a una línea sin cortar el nombre. */
+@media (min-width: 901px) and (max-width: 1080px) {
+  .pos[data-assistant='true'] .row {
+    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-areas:
+      'thumb identity'
+      'data data';
+    row-gap: var(--space-2);
+  }
+
+  .pos[data-assistant='true'] .row[data-active='true'] {
+    grid-template-areas:
+      'thumb identity'
+      'data data'
+      'thumb scale';
+  }
+
+  .pos[data-assistant='true'] .data {
+    justify-content: flex-end;
+  }
+}
+
+/* 1081–1200 con el panel abierto: la fila vuelve a una línea, pero el nombre
+   queda en 135–276 px y los productos largos se cortaban. Se permiten dos
+   líneas, igual que en la banda 1201–1266. */
+@media (min-width: 1081px) and (max-width: 1200px) {
+  .pos[data-assistant='true'] .name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    text-overflow: clip;
+  }
+}
+
 @media (max-width: 720px) {
   /* El catálogo pierde ancho útil y los nombres largos se cortaban con
      elipsis. Se permiten dos líneas, igual que en la banda 1201–1266. */

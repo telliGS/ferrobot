@@ -78,7 +78,7 @@ export function ReceiptSheet({ sale, onClose }: ReceiptSheetProps) {
             </div>
             <div className={s.metaRow}>
               <dt>Fecha</dt>
-              <dd>{dateTime(sale.at)}</dd>
+              <dd>{dateTime(new Date(sale.at))}</dd>
             </div>
             <div className={s.metaRow}>
               <dt>Forma de pago</dt>
@@ -100,12 +100,12 @@ export function ReceiptSheet({ sale, onClose }: ReceiptSheetProps) {
             </thead>
             <tbody>
               {sale.lines.map((line) => (
-                <tr key={line.variant.id}>
+                <tr key={line.variantId}>
                   <td className={s.colQty}>{line.qty}</td>
                   <td>
-                    <span className={s.itemName}>{line.product.name}</span>
+                    <span className={s.itemName}>{line.productName}</span>
                     <span className={s.itemMeta}>
-                      {line.variant.label} · {money(line.unitPrice)} c/u
+                      {line.variantLabel} · {money(line.unitPrice)} c/u
                     </span>
                   </td>
                   <td className={s.colAmount}>{money(line.unitPrice * line.qty)}</td>

@@ -29,19 +29,20 @@ function productHaystack(product: Product): string {
  * la medida entra porque es la forma en que el mostrador nombra el producto
  * ("dame clavo de dos").
  */
-export function searchProducts(query: string): Hit[] {
+export function searchProducts(query: string, catalog: Product[] = products): Hit[] {
   const needle = normalize(query).trim();
+  const active = catalog.filter((product) => product.active !== false);
 
   if (!needle) {
     return frequentProductIds
-      .map((id) => products.find((product) => product.id === id))
+      .map((id) => active.find((product) => product.id === id))
       .filter((product): product is Product => Boolean(product))
       .map((product) => ({ product, variant: bestVariant(product, '') }));
   }
 
   const terms = needle.split(/\s+/).filter(Boolean);
 
-  return products
+  return active
     .filter((product) => {
       const haystack = productHaystack(product);
       return terms.every((term) => haystack.includes(term));
@@ -52,6 +53,10 @@ export function searchProducts(query: string): Hit[] {
 /**
  * Variante que mejor coincide con lo escrito. Buscar "clavo 2" y que quede
  * seleccionado el de 2" evita un paso en el mostrador.
+ *
+ * `order` ordena la escala, pero está expresado en milímetros (25.4, 50.8),
+ * así que no sirve para comparar con lo que escribe el mostrador ("2").
+ * La comparación se hace contra los números de la etiqueta.
  */
 function bestVariant(product: Product, needle: string): Variant {
   if (!needle) return product.variants[0];
@@ -62,10 +67,15 @@ function bestVariant(product: Product, needle: string): Variant {
 
   if (matches.length > 0) return matches[0];
 
-  const numeric = needle.match(/(\d+(?:[.,]\d+)?)/);
-  if (numeric) {
-    const wanted = Number(numeric[1].replace(',', '.'));
-    const exact = product.variants.find((variant) => variant.order === wanted);
+  const numbers = (text: string): string[] =>
+    normalize(text).match(/\d+(?:\/\d+)?(?:[.,]\d+)?/g) ?? [];
+  const wanted = numbers(needle);
+
+  if (wanted.length > 0) {
+    const exact = product.variants.find((variant) => {
+      const label = numbers(variant.label);
+      return wanted.every((token) => label.includes(token));
+    });
     if (exact) return exact;
   }
 

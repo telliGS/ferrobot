@@ -1,0 +1,327 @@
+/* Nonio — ayuda
+   Manual de taller: índice, pasos numerados y fichas. Sin capturas decorativas. */
+
+.layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: var(--space-8);
+  margin-top: var(--space-6);
+}
+
+.index {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+
+.indexTitle {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.index a {
+  padding: var(--space-1) 0;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.index a:hover {
+  color: var(--live);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.block {
+  scroll-margin-top: var(--space-4);
+}
+
+.blockKicker {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.blockTitle {
+  margin-top: 2px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.blockLead {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* --- Pasos ------------------------------------------------------------- */
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.stepNumber {
+  font-family: var(--font-measure);
+  font-size: var(--text-lg);
+  color: var(--line-strong);
+}
+
+.stepTitle {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.stepText {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  color: var(--ink-soft);
+}
+
+.stepText code,
+.glossary code {
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  font-family: var(--font-measure);
+  font-size: var(--text-xs);
+  color: var(--ink);
+}
+
+/* --- Atajos ------------------------------------------------------------ */
+
+.shortcutTable {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
+}
+
+.shortcutRow {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.shortcutAction {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* --- Módulos ----------------------------------------------------------- */
+
+.moduleGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: var(--space-3);
+  border: 1px solid var(--line);
+  background: var(--line);
+}
+
+.module {
+  padding: var(--space-4);
+  background: var(--paper-raised);
+}
+
+.moduleCode {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
+.moduleTitle {
+  margin-top: var(--space-1);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.moduleText {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  color: var(--ink-soft);
+}
+
+/* --- FAQ --------------------------------------------------------------- */
+
+.faqList {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
+}
+
+.faq {
+  border-bottom: 1px solid var(--line);
+}
+
+.faq summary {
+  padding: var(--space-3) 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary::before {
+  content: '+';
+  display: inline-block;
+  width: 20px;
+  font-family: var(--font-measure);
+  font-weight: 400;
+  color: var(--live);
+}
+
+.faq[open] summary::before {
+  content: '−';
+}
+
+.faq p {
+  padding: 0 0 var(--space-3) 20px;
+  max-width: 72ch;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  color: var(--ink-soft);
+}
+
+/* --- Alcance ----------------------------------------------------------- */
+
+.scope {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
+}
+
+.scopeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.contact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  border: 1px dashed var(--line-strong);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--ink-soft);
+}
+
+/* --- Glosario ---------------------------------------------------------- */
+
+.glossary {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
+}
+
+.glossary > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.glossary dt {
+  font-family: var(--font-measure);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.glossary dd {
+  line-height: var(--leading-body);
+  color: var(--ink-soft);
+}
+
+@media (max-width: 980px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-5);
+  }
+
+  .index {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .indexTitle {
+    width: 100%;
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .moduleGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .shortcutRow {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .scopeRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+
+  .glossary > div {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}

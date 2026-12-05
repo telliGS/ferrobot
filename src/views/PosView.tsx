@@ -10,43 +10,51 @@ import s from './PosView.module.css';
 import { AppShell } from '../components/AppShell';
 import { FerrobotPanel } from '../components/FerrobotPanel';
 import { ReceiptSheet } from '../components/ReceiptSheet';
-import { categories, products, type Product, type Variant } from '../data/catalog';
-import { paymentMethods, type PaymentMethod, type Sale } from '../data/sale';
+import { categories, type Product, type Variant } from '../data/catalog';
+import { paymentMethods } from '../data/sale';
 import { count, money, receiptNumber } from '../lib/format';
 import { searchProducts, stockState, type Hit } from '../lib/search';
+import { useStore } from '../store/useStore';
 
-/** Índice variante → producto, para resolver el ticket sin recorrer el catálogo. */
-const variantIndex = new Map<string, { product: Product; variant: Variant }>(
-  products.flatMap((product) =>
-    product.variants.map((variant) => [variant.id, { product, variant }] as const),
-  ),
-);
-
-type TicketLine = {
-  variantId: string;
-  qty: number;
-  /** Precio congelado al agregar. Ver D-20 en docs/decisiones.md. */
-  unitPrice: number;
+type PosViewProps = {
+  seller: string;
+  assistantOpen: boolean;
+  onAssistantToggle: () => void;
+  onAssistantClose: () => void;
 };
 
 const categoryName = (id: string) =>
   categories.find((category) => category.id === id)?.name ?? '';
 
-export function PosView() {
+export function PosView({
+  seller,
+  assistantOpen,
+  onAssistantToggle,
+  onAssistantClose,
+}: PosViewProps) {
+  const { state, dispatch } = useStore();
+  const { products, ticket, payment, nextSequence, lastSale } = state;
+
   const [query, setQuery] = useState('');
   const [listFocused, setListFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [variantByProduct, setVariantByProduct] = useState<Record<string, string>>({});
-  const [lines, setLines] = useState<TicketLine[]>([]);
-  const [payment, setPayment] = useState<PaymentMethod>('efectivo');
-  const [sale, setSale] = useState<Sale | null>(null);
-  const [sequence, setSequence] = useState(43);
-  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Array<HTMLLIElement | null>>([]);
 
-  const results = useMemo(() => searchProducts(query), [query]);
+  /* El índice se reconstruye cuando cambia el catálogo: una venta mueve stock. */
+  const variantIndex = useMemo(
+    () =>
+      new Map<string, { product: Product; variant: Variant }>(
+        products.flatMap((product) =>
+          product.variants.map((variant) => [variant.id, { product, variant }] as const),
+        ),
+      ),
+    [products],
+  );
+
+  const results = useMemo(() => searchProducts(query, products), [query, products]);
   const safeIndex = Math.min(activeIndex, Math.max(results.length - 1, 0));
   const active: Hit | undefined = results[safeIndex];
 
@@ -57,8 +65,8 @@ export function PosView() {
     [variantByProduct],
   );
 
-  const total = lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
-  const itemCount = lines.reduce((sum, line) => sum + line.qty, 0);
+  const total = ticket.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
+  const itemCount = ticket.reduce((sum, line) => sum + line.qty, 0);
 
   /* La fila activa se mantiene a la vista al recorrer con ↓/↑. Sin esto, con
      una lista más larga que el catálogo, se puede seleccionar una fila que no
@@ -68,84 +76,55 @@ export function PosView() {
     rowRefs.current[safeIndex]?.scrollIntoView({ block: 'nearest' });
   }, [listFocused, safeIndex, query]);
 
-  const addVariant = useCallback((variant: Variant) => {
-    if (variant.stock <= 0) return;
-    setLines((previous) => {
-      const existing = previous.find((line) => line.variantId === variant.id);
-      if (!existing) {
-        return [...previous, { variantId: variant.id, qty: 1, unitPrice: variant.price }];
-      }
-      if (existing.qty >= variant.stock) return previous;
-      return previous.map((line) =>
-        line.variantId === variant.id ? { ...line, qty: line.qty + 1 } : line,
-      );
-    });
-  }, []);
+  const addVariant = useCallback(
+    (variant: Variant) => {
+      dispatch({ type: 'ticket/add', variantId: variant.id });
+    },
+    [dispatch],
+  );
 
-  const changeQty = useCallback((variantId: string, delta: number) => {
-    setLines((previous) =>
-      previous.flatMap((line) => {
-        if (line.variantId !== variantId) return [line];
-        const stock = variantIndex.get(variantId)?.variant.stock ?? line.qty;
-        const next = line.qty + delta;
-        if (next <= 0) return [];
-        if (next > stock) return [line];
-        return [{ ...line, qty: next }];
-      }),
-    );
-  }, []);
+  const changeQty = useCallback(
+    (variantId: string, delta: number) => {
+      const line = ticket.find((item) => item.variantId === variantId);
+      if (!line) return;
+      dispatch({ type: 'ticket/qty', variantId, qty: line.qty + delta });
+    },
+    [dispatch, ticket],
+  );
 
-  const setQty = useCallback((variantId: string, qty: number) => {
-    setLines((previous) =>
-      previous.flatMap((line) => {
-        if (line.variantId !== variantId) return [line];
-        const stock = variantIndex.get(variantId)?.variant.stock ?? line.qty;
-        const next = Math.min(Math.max(qty, 0), stock);
-        if (next <= 0) return [];
-        return [{ ...line, qty: next }];
-      }),
-    );
-  }, []);
-
-  const toggleAssistant = useCallback(() => {
-    setAssistantOpen((open) => !open);
-  }, []);
+  const setQty = useCallback(
+    (variantId: string, qty: number) => {
+      dispatch({ type: 'ticket/qty', variantId, qty });
+    },
+    [dispatch],
+  );
 
   const closeAssistant = useCallback(() => {
-    setAssistantOpen(false);
+    onAssistantClose();
     inputRef.current?.focus();
-  }, []);
+  }, [onAssistantClose]);
 
   /** El puente con el mostrador: deja la variante exacta abierta en el catálogo. */
-  const revealVariant = useCallback((productId: string, variantId: string) => {
-    const entry = variantIndex.get(variantId);
-    if (!entry || entry.product.id !== productId) return;
+  const revealVariant = useCallback(
+    (productId: string, variantId: string) => {
+      const entry = variantIndex.get(variantId);
+      if (!entry || entry.product.id !== productId) return;
 
-    setQuery(entry.product.code);
-    setActiveIndex(0);
-    setVariantByProduct((previous) => ({ ...previous, [productId]: variantId }));
-    setListFocused(true);
-    setAssistantOpen(false);
-    inputRef.current?.focus();
-  }, []);
+      setQuery(entry.product.code);
+      setActiveIndex(0);
+      setVariantByProduct((previous) => ({ ...previous, [productId]: variantId }));
+      setListFocused(true);
+      onAssistantClose();
+      inputRef.current?.focus();
+    },
+    [onAssistantClose, variantIndex],
+  );
 
   const charge = useCallback(() => {
-    if (lines.length === 0) return;
-    setAssistantOpen(false);
-    const saleLines = lines.flatMap((line) => {
-      const entry = variantIndex.get(line.variantId);
-      if (!entry) return [];
-      return [{ ...entry, qty: line.qty, unitPrice: line.unitPrice }];
-    });
-    setSale({
-      number: receiptNumber(sequence),
-      at: new Date(),
-      lines: saleLines,
-      total: saleLines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0),
-      payment,
-    });
-    setSequence((value) => value + 1);
-  }, [lines, payment, sequence]);
+    if (ticket.length === 0) return;
+    onAssistantClose();
+    dispatch({ type: 'sale/complete', at: new Date().toISOString(), seller });
+  }, [dispatch, onAssistantClose, seller, ticket.length]);
 
   useEffect(() => {
     function onKey(event: globalThis.KeyboardEvent) {
@@ -156,12 +135,12 @@ export function PosView() {
       }
       if (event.key === 'F5') {
         event.preventDefault();
-        if (sale) return;
+        if (lastSale) return;
         if (assistantOpen) {
-          setAssistantOpen(false);
+          onAssistantClose();
           inputRef.current?.focus();
         } else {
-          setAssistantOpen(true);
+          onAssistantToggle();
         }
       }
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -171,7 +150,7 @@ export function PosView() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [assistantOpen, charge, sale]);
+  }, [assistantOpen, charge, lastSale, onAssistantClose, onAssistantToggle]);
 
   function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     switch (event.key) {
@@ -256,12 +235,7 @@ export function PosView() {
     : 'Sin resultados';
 
   return (
-    <AppShell
-      section="Punto de venta"
-      guide={guide}
-      assistantOpen={assistantOpen}
-      onAssistantToggle={toggleAssistant}
-    >
+    <AppShell section="Punto de venta" guide={guide}>
       <div className={s.pos} data-assistant={assistantOpen}>
         <section className={s.catalog} aria-label="Buscador de productos">
           <div className={s.searchRow}>
@@ -395,10 +369,10 @@ export function PosView() {
         <aside className={s.ticket} aria-label="Nota de venta">
           <header className={s.ticketHead}>
             <span className={s.ticketTitle}>Nota de venta</span>
-            <span className={s.ticketNumber}>{receiptNumber(sequence)}</span>
+            <span className={s.ticketNumber}>{receiptNumber(nextSequence)}</span>
           </header>
 
-          {lines.length === 0 ? (
+          {ticket.length === 0 ? (
             <div className={s.empty}>
               <p className={s.emptyTitle}>Sin artículos</p>
               <p className={s.emptyText}>
@@ -408,7 +382,7 @@ export function PosView() {
             </div>
           ) : (
             <ol className={s.lines}>
-              {lines.map((line) => {
+              {ticket.map((line) => {
                 const entry = variantIndex.get(line.variantId);
                 if (!entry) return null;
                 const { product, variant } = entry;
@@ -485,7 +459,7 @@ export function PosView() {
                       name="payment"
                       value={method.id}
                       checked={payment === method.id}
-                      onChange={() => setPayment(method.id)}
+                      onChange={() => dispatch({ type: 'ticket/payment', payment: method.id })}
                       className="sr-only"
                     />
                     {method.label}
@@ -498,7 +472,7 @@ export function PosView() {
               type="button"
               className={s.charge}
               onClick={charge}
-              disabled={lines.length === 0}
+              disabled={ticket.length === 0}
             >
               <span>Cobrar</span>
               <span className={s.chargeKeys}>
@@ -510,18 +484,17 @@ export function PosView() {
 
         <FerrobotPanel
           open={assistantOpen}
+          products={products}
           onClose={closeAssistant}
           onReveal={revealVariant}
         />
       </div>
 
-      {sale && (
+      {lastSale && (
         <ReceiptSheet
-          sale={sale}
+          sale={lastSale}
           onClose={() => {
-            setSale(null);
-            setLines([]);
-            setPayment('efectivo');
+            dispatch({ type: 'sale/dismiss' });
             setQuery('');
             setActiveIndex(0);
             inputRef.current?.focus();

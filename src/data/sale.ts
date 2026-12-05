@@ -1,5 +1,3 @@
-import type { Product, Variant } from './catalog';
-
 export type PaymentMethod = 'efectivo' | 'transferencia' | 'tarjeta';
 
 /**
@@ -14,8 +12,11 @@ export const paymentMethods: { id: PaymentMethod; label: string }[] = [
 ];
 
 export type SaleLine = {
-  product: Product;
-  variant: Variant;
+  productId: string;
+  variantId: string;
+  /** Se copian al cerrar la venta: el comprobante no depende del catálogo vivo. */
+  productName: string;
+  variantLabel: string;
   qty: number;
   /**
    * Precio congelado al agregar la línea.
@@ -27,8 +28,10 @@ export type SaleLine = {
 
 export type Sale = {
   number: string;
-  at: Date;
+  /** ISO 8601. Se guarda como texto para que la copia de seguridad sea JSON. */
+  at: string;
   lines: SaleLine[];
   total: number;
   payment: PaymentMethod;
+  seller: string;
 };

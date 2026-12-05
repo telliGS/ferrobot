@@ -1,0 +1,213 @@
+/* Nonio — tablero
+   El gráfico es una regla graduada: barras finas, sin gradientes ni sombras. */
+
+.chartFigure {
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  height: 190px;
+  padding-top: var(--space-4);
+  border-bottom: 1px solid var(--line-strong);
+  background:
+    repeating-linear-gradient(
+      to top,
+      transparent 0,
+      transparent 46px,
+      var(--line) 46px,
+      var(--line) 47px
+    );
+}
+
+.barCol {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  height: 100%;
+  min-width: 0;
+}
+
+.barValue {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+.bar {
+  width: min(46px, 70%);
+  min-height: 2px;
+  background: var(--ink);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    height var(--dur-base) var(--ease-out);
+}
+
+.bar[data-zero='true'] {
+  background: var(--line-strong);
+}
+
+.bar[data-today='true'] {
+  background: var(--live);
+}
+
+.barCol:hover .bar {
+  background: var(--live);
+}
+
+.barLabel {
+  padding-top: var(--space-1);
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  text-transform: capitalize;
+  color: var(--ink-faint);
+}
+
+.barLabel[data-today='true'] {
+  color: var(--live);
+}
+
+.chartCaption {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+/* --- Alertas ----------------------------------------------------------- */
+
+.alertList {
+  display: flex;
+  flex-direction: column;
+}
+
+.alert {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 46px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.alert:last-child {
+  border-bottom: 0;
+}
+
+.alertText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.alertName {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alertMeta {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.alertGo {
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  font-size: var(--text-xs);
+  color: var(--ink);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.alertGo:hover {
+  border-color: var(--live);
+  color: var(--live);
+}
+
+.panelFoot {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.panelFoot .ghost {
+  width: 100%;
+}
+
+/* --- Salud del inventario --------------------------------------------- */
+
+.stockRows {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1) var(--space-4) var(--space-3);
+}
+
+.stockRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px dotted var(--line);
+  font-size: var(--text-sm);
+}
+
+.stockRow dt {
+  color: var(--ink-soft);
+}
+
+.stockRow dd {
+  font-family: var(--font-measure);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.stockNote {
+  padding: 0 var(--space-4) var(--space-4);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--ink-faint);
+}
+
+@media (max-width: 760px) {
+  .alert {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .alertGo {
+    display: none;
+  }
+
+  .chart {
+    gap: 2px;
+    height: 150px;
+  }
+
+  .barValue {
+    display: none;
+  }
+
+  .chartCaption {
+    display: none;
+  }
+}

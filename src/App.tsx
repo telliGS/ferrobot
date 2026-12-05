@@ -1,12 +1,13 @@
 import { BootDial } from './components/BootDial';
-import { PosView } from './views/PosView';
+import { AppRoot } from './app/AppRoot';
+import { StoreProvider } from './store/StoreProvider';
 
 function App() {
   return (
-    <>
+    <StoreProvider>
       <BootDial />
-      <PosView />
-    </>
+      <AppRoot />
+    </StoreProvider>
   );
 }
 

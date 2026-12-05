@@ -129,12 +129,33 @@
 }
 
 .railFoot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   margin-top: auto;
   padding: var(--space-3) 0;
-  text-align: center;
   font-family: var(--font-measure);
   font-size: var(--text-2xs);
   color: var(--ink-faint);
+}
+
+.logout {
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.logout:hover {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /* --- Columna principal ------------------------------------------------ */
@@ -222,10 +243,43 @@
 }
 
 .user {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: var(--text-xs);
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--ink);
+}
+
+.userRole {
+  flex-shrink: 0;
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.iaState {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.iaDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ok);
 }
 
 .content {
@@ -241,6 +295,16 @@
   }
 
   .rule {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .iaState {
+    display: none;
+  }
+
+  .userRole {
     display: none;
   }
 }

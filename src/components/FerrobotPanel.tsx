@@ -1,8 +1,9 @@
-import { useEffect, useRef, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type FormEvent } from 'react';
 import s from './FerrobotPanel.module.css';
-import { products, type Product, type Variant } from '../data/catalog';
+import type { Product, Variant } from '../data/catalog';
 import {
-  catalogStats,
+  answerFor,
+  catalogStatsOf,
   ferrobotIntro,
   suggestions,
   type FerrobotCard,
@@ -13,26 +14,38 @@ import { count, money } from '../lib/format';
 import { stockState } from '../lib/search';
 import { useFerrobot, type FerrobotTurn } from '../lib/useFerrobot';
 
+type VariantLookup = Map<string, { product: Product; variant: Variant }>;
+
 type FerrobotPanelProps = {
   open: boolean;
+  /** Catálogo vivo del store: Ferrobot responde con el stock del momento. */
+  products: Product[];
   onClose: () => void;
   onReveal: (productId: string, variantId: string) => void;
 };
-
-const variantIndex = new Map<string, { product: Product; variant: Variant }>();
-for (const product of products) {
-  for (const variant of product.variants) {
-    variantIndex.set(variant.id, { product, variant });
-  }
-}
 
 /**
  * Ferrobot es una herramienta de mostrador, no un personaje.
  * Panel no modal: se puede seguir mirando el catálogo y la nota de venta.
  * Sin burbujas, sin emojis, sin mascota. La conversación es un registro.
  */
-export function FerrobotPanel({ open, onClose, onReveal }: FerrobotPanelProps) {
-  const { turns, thinking, draft, setDraft, send } = useFerrobot();
+export function FerrobotPanel({ open, products, onClose, onReveal }: FerrobotPanelProps) {
+  const answer = useCallback((text: string) => answerFor(text, products), [products]);
+  const { turns, thinking, draft, setDraft, send } = useFerrobot(answer);
+
+  /* Las tarjetas se resuelven contra el catálogo vivo: una venta cambia el stock. */
+  const variantIndex = useMemo<VariantLookup>(() => {
+    const map: VariantLookup = new Map();
+    for (const product of products) {
+      for (const variant of product.variants) {
+        map.set(variant.id, { product, variant });
+      }
+    }
+    return map;
+  }, [products]);
+
+  const stats = catalogStatsOf(products);
+
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLOListElement>(null);
 
@@ -74,7 +87,7 @@ export function FerrobotPanel({ open, onClose, onReveal }: FerrobotPanelProps) {
           </h2>
           <p className={s.status}>
             <span className={s.statusDot} aria-hidden="true" />
-            Catálogo local · {catalogStats.products} productos
+            Catálogo local · {stats.products} productos
           </p>
         </div>
 
@@ -119,6 +132,7 @@ export function FerrobotPanel({ open, onClose, onReveal }: FerrobotPanelProps) {
           <Turn
             key={turn.id}
             turn={turn}
+            lookup={variantIndex}
             disabled={thinking}
             onReveal={onReveal}
             onSend={send}
@@ -180,12 +194,13 @@ export function FerrobotPanel({ open, onClose, onReveal }: FerrobotPanelProps) {
 
 type TurnProps = {
   turn: FerrobotTurn;
+  lookup: VariantLookup;
   disabled: boolean;
   onReveal: (productId: string, variantId: string) => void;
   onSend: (text: string) => void;
 };
 
-function Turn({ turn, disabled, onReveal, onSend }: TurnProps) {
+function Turn({ turn, lookup, disabled, onReveal, onSend }: TurnProps) {
   if (turn.role === 'user') {
     return (
       <li className={s.turn} data-role="user">
@@ -198,19 +213,26 @@ function Turn({ turn, disabled, onReveal, onSend }: TurnProps) {
   return (
     <li className={s.turn} data-role="ferrobot">
       <span className={s.who}>Ferrobot</span>
-      <Reply reply={turn.reply} disabled={disabled} onReveal={onReveal} onSend={onSend} />
+      <Reply
+        reply={turn.reply}
+        lookup={lookup}
+        disabled={disabled}
+        onReveal={onReveal}
+        onSend={onSend}
+      />
     </li>
   );
 }
 
 type ReplyProps = {
   reply: FerrobotReply;
+  lookup: VariantLookup;
   disabled: boolean;
   onReveal: (productId: string, variantId: string) => void;
   onSend: (text: string) => void;
 };
 
-function Reply({ reply, disabled, onReveal, onSend }: ReplyProps) {
+function Reply({ reply, lookup, disabled, onReveal, onSend }: ReplyProps) {
   return (
     <div className={s.reply}>
       <p className={s.lead}>{reply.lead}</p>
@@ -219,7 +241,7 @@ function Reply({ reply, disabled, onReveal, onSend }: ReplyProps) {
         <ul className={s.cards} aria-label="Variantes encontradas">
           {reply.cards.map((card) => (
             <li key={`${card.productId}:${card.variantId}`}>
-              <VariantCard card={card} onReveal={onReveal} />
+              <VariantCard card={card} lookup={lookup} onReveal={onReveal} />
             </li>
           ))}
         </ul>
@@ -269,12 +291,14 @@ function Choice({
 
 function VariantCard({
   card,
+  lookup,
   onReveal,
 }: {
   card: FerrobotCard;
+  lookup: VariantLookup;
   onReveal: (productId: string, variantId: string) => void;
 }) {
-  const entry = variantIndex.get(card.variantId);
+  const entry = lookup.get(card.variantId);
   if (!entry) return null;
 
   const { product, variant } = entry;

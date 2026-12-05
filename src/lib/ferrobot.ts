@@ -34,10 +34,14 @@ export type FerrobotReply = {
   note?: string;
 };
 
-export const catalogStats = {
-  products: products.length,
-  variants: products.reduce((total, product) => total + product.variants.length, 0),
-};
+export function catalogStatsOf(catalog: Product[] = products) {
+  return {
+    products: catalog.filter((product) => product.active !== false).length,
+    variants: catalog
+      .filter((product) => product.active !== false)
+      .reduce((total, product) => total + product.variants.length, 0),
+  };
+}
 
 export const ferrobotIntro = {
   lead: 'Precio, stock y medidas del catálogo local.',
@@ -141,17 +145,23 @@ type ProductWords = {
   code: string;
 };
 
-const productWords: ProductWords[] = products.map((product) => ({
-  product,
-  name: tokenize(product.name).filter(isAlpha).map(stem),
-  brand: tokenize(product.brand).filter(isAlpha).map(stem),
-  code: product.code.toLowerCase().replace(/[^a-z0-9]/g, ''),
-}));
+function wordsOf(catalog: Product[]): ProductWords[] {
+  return catalog
+    .filter((product) => product.active !== false)
+    .map((product) => ({
+      product,
+      name: tokenize(product.name).filter(isAlpha).map(stem),
+      brand: tokenize(product.brand).filter(isAlpha).map(stem),
+      code: product.code.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    }));
+}
 
 /** Todas las palabras que nombran un producto o una marca. No son medidas. */
-const catalogWords = [...new Set(productWords.flatMap((entry) => [...entry.name, ...entry.brand]))];
+function catalogWordsOf(entries: ProductWords[]): string[] {
+  return [...new Set(entries.flatMap((entry) => [...entry.name, ...entry.brand]))];
+}
 
-function isCatalogWord(token: string): boolean {
+function isCatalogWord(token: string, catalogWords: string[]): boolean {
   return catalogWords.some((word) => wordsMatch(token, word));
 }
 
@@ -163,22 +173,23 @@ type Resolved = {
   code?: Product;
 };
 
-function matchCode(raw: string): Product | undefined {
+function matchCode(raw: string, catalog: Product[]): Product | undefined {
   const alnum = normalize(raw).replace(/[^a-z0-9]/g, '');
-  return products.find((product) => {
+  return catalog.find((product) => {
     const code = product.code.toLowerCase().replace(/[^a-z0-9]/g, '');
     return code.length > 5 && alnum.includes(code);
   });
 }
 
-function resolveProducts(raw: string, tokens: string[]): Resolved {
-  const code = matchCode(raw);
+function resolveProducts(raw: string, tokens: string[], catalog: Product[]): Resolved {
+  const code = matchCode(raw, catalog);
   if (code) return { candidates: [code], brandOnly: false, code };
 
+  const entries = wordsOf(catalog);
   const nameMatches: { product: Product; score: number }[] = [];
   const brandMatches: { product: Product; score: number }[] = [];
 
-  for (const entry of productWords) {
+  for (const entry of entries) {
     let nameScore = 0;
     let brandScore = 0;
 
@@ -207,13 +218,14 @@ function resolveProducts(raw: string, tokens: string[]): Resolved {
   };
 }
 
-function measureTokens(tokens: string[], resolved: Resolved): string[] {
+function measureTokens(tokens: string[], resolved: Resolved, catalog: Product[]): string[] {
   const codeTokens = new Set(resolved.code ? tokenize(resolved.code.code) : []);
+  const catalogWords = catalogWordsOf(wordsOf(catalog));
 
   return tokens.filter(
     (token) =>
       !isStop(token) &&
-      !isCatalogWord(token) &&
+      !isCatalogWord(token, catalogWords) &&
       !codeTokens.has(token),
   );
 }
@@ -258,15 +270,15 @@ function measureScore(label: string, measure: string[]): number {
 
 type Entry = { product: Product; variant: Variant };
 
-function entriesOf(candidates: Product[]): Entry[] {
-  const list = candidates.length > 0 ? candidates : products;
+function entriesOf(candidates: Product[], catalog: Product[]): Entry[] {
+  const list = candidates.length > 0 ? candidates : catalog.filter((product) => product.active !== false);
   return list.flatMap((product) =>
     product.variants.map((variant) => ({ product, variant })),
   );
 }
 
-function matchingEntries(candidates: Product[], measure: string[]): Entry[] {
-  return entriesOf(candidates)
+function matchingEntries(candidates: Product[], measure: string[], catalog: Product[]): Entry[] {
+  return entriesOf(candidates, catalog)
     .map((entry) => ({ entry, score: measureScore(entry.variant.label, measure) }))
     .filter((item) => item.score > 0)
     .sort(
@@ -380,11 +392,11 @@ function noMeasureReply(candidates: Product[]): FerrobotReply {
   };
 }
 
-function catalogReply(resolved: Resolved, measure: string[]): FerrobotReply {
+function catalogReply(resolved: Resolved, measure: string[], catalog: Product[]): FerrobotReply {
   const candidates = resolved.candidates;
 
   if (measure.length > 0) {
-    const matches = matchingEntries(candidates, measure);
+    const matches = matchingEntries(candidates, measure, catalog);
 
     if (matches.length === 0) return noMeasureReply(candidates);
     if (matches.length === 1) return variantReply(matches[0]);
@@ -424,6 +436,7 @@ function stockListReply(
   target: StockTarget,
   resolved: Resolved,
   measure: string[],
+  catalog: Product[],
 ): FerrobotReply {
   const candidates = resolved.candidates;
   const copy = stockStateCopy(target);
@@ -431,8 +444,8 @@ function stockListReply(
   const otherCopy = stockStateCopy(other);
 
   if (measure.length > 0) {
-    const matches = matchingEntries(candidates, measure);
-    if (matches.length === 0) return catalogReply(resolved, measure);
+    const matches = matchingEntries(candidates, measure, catalog);
+    if (matches.length === 0) return catalogReply(resolved, measure, catalog);
 
     if (matches.length === 1) return variantReply(matches[0]);
 
@@ -452,7 +465,7 @@ function stockListReply(
     };
   }
 
-  const pool = entriesOf(candidates);
+  const pool = entriesOf(candidates, catalog);
   const hits = pool.filter((entry) => stockState(entry.variant) === target);
 
   if (target === 'low') {
@@ -507,13 +520,14 @@ function stockListReply(
   };
 }
 
-function stockSummaryReply(): FerrobotReply {
-  const entries = entriesOf([]);
+function stockSummaryReply(catalog: Product[]): FerrobotReply {
+  const entries = entriesOf([], catalog);
   const out = entries.filter((entry) => stockState(entry.variant) === 'out').length;
   const low = entries.filter((entry) => stockState(entry.variant) === 'low').length;
+  const stats = catalogStatsOf(catalog);
 
   return {
-    lead: `${catalogStats.variants} variantes cargadas: ${out} sin stock y ${low} en o bajo el mínimo.`,
+    lead: `${stats.variants} variantes cargadas: ${out} sin stock y ${low} en o bajo el mínimo.`,
     choices: [
       { label: 'Ver sin stock', query: '¿qué hay sin stock?' },
       { label: 'Ver bajo mínimo', query: '¿qué está bajo mínimo?' },
@@ -577,14 +591,14 @@ const THANKS_INTENT = /\b(gracias|genial|perfecto|listo)\b/;
 
 /* --- Entrada ----------------------------------------------------------- */
 
-export function answerFor(raw: string): FerrobotReply {
+export function answerFor(raw: string, catalog: Product[] = products): FerrobotReply {
   const phrase = normalize(raw)
     .replace(/[^a-z0-9/.]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const tokens = tokenize(raw);
-  const resolved = resolveProducts(raw, tokens);
-  const measure = measureTokens(tokens, resolved);
+  const resolved = resolveProducts(raw, tokens, catalog);
+  const measure = measureTokens(tokens, resolved, catalog);
 
   const outOfScope = OUT_OF_SCOPE.find((item) => item.test.test(phrase));
   if (outOfScope) {
@@ -596,7 +610,7 @@ export function answerFor(raw: string): FerrobotReply {
   }
 
   if (ADD_INTENT.test(phrase)) {
-    const base = catalogReply(resolved, measure);
+    const base = catalogReply(resolved, measure, catalog);
     return {
       ...base,
       lead: `No agrego artículos a la nota. ${base.lead}`,
@@ -612,15 +626,15 @@ export function answerFor(raw: string): FerrobotReply {
     };
   }
 
-  if (OUT_INTENT.test(phrase)) return stockListReply('out', resolved, measure);
-  if (LOW_INTENT.test(phrase)) return stockListReply('low', resolved, measure);
+  if (OUT_INTENT.test(phrase)) return stockListReply('out', resolved, measure, catalog);
+  if (LOW_INTENT.test(phrase)) return stockListReply('low', resolved, measure, catalog);
 
   if (
     STOCK_INTENT.test(phrase) &&
     resolved.candidates.length === 0 &&
     measure.length === 0
   ) {
-    return stockSummaryReply();
+    return stockSummaryReply(catalog);
   }
 
   if (
@@ -647,7 +661,7 @@ export function answerFor(raw: string): FerrobotReply {
   }
 
   if (resolved.candidates.length > 0 || measure.length > 0) {
-    return catalogReply(resolved, measure);
+    return catalogReply(resolved, measure, catalog);
   }
 
   return unknownReply(raw);

@@ -44,6 +44,11 @@ export type Product = {
   categoryId: string;
   /** "measure": variantes ordenables por medida. "option": atributos sin orden. */
   kind: 'measure' | 'option';
+  /**
+   * PROPUESTA para el ABM: baja lógica, para no borrar historial de ventas.
+   * No está en el MER. `undefined` equivale a activo.
+   */
+  active?: boolean;
   variants: Variant[];
 };
 

@@ -1,0 +1,55 @@
+/* Nonio — backups
+   La copia se trata como una pieza física: fecha, tamaño y estado. */
+
+.policy {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-4);
+}
+
+.policyRow {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px dotted var(--line);
+  font-size: var(--text-sm);
+}
+
+.policyRow dt {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.policyRow dd {
+  color: var(--ink);
+}
+
+.policyNote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--ink-soft);
+}
+
+.footNote {
+  margin-top: var(--space-4);
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 560px) {
+  .policyRow {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
