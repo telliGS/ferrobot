@@ -1,0 +1,799 @@
+/* Nonio — Ferrobot, el bicho de taller
+   Una tuerca con patas de varilla roscada, nivel de burbuja en el pecho y una
+   cinta métrica por antena. Vive en el riel, respira, parpadea y reacciona a
+   lo que pasa en la app. No toca nada: acompaña. */
+
+.bug {
+  --bug-metal: color-mix(in srgb, var(--steel) 46%, var(--paper-raised));
+  --bug-metal-deep: color-mix(in srgb, var(--steel) 74%, var(--ink));
+  --bug-accent: color-mix(in srgb, var(--live) 68%, var(--paper-raised));
+  --eye-x: 0px;
+  --eye-y: 0px;
+
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--bug-size, 64px);
+  height: var(--bug-size, 64px);
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bug[data-static='false'] {
+  cursor: pointer;
+}
+
+/* Un disco de papel detrás del bicho: marca el área clickeable sin dibujar
+   un botón. Aparece solo al pasar el mouse o al enfocar con teclado. */
+.bug[data-static='false']::before {
+  content: '';
+  position: absolute;
+  inset: 7%;
+  z-index: 0;
+  border-radius: 50%;
+  background: var(--paper-sunken);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.bug[data-static='false']:hover::before,
+.bug[data-static='false']:focus-visible::before {
+  opacity: 1;
+}
+
+.figure {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.bug[data-static='false']:hover .figure {
+  transform: translateY(-2px);
+}
+
+.bug[data-static='false']:active .figure {
+  transform: translateY(0);
+}
+
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* --- Piezas ------------------------------------------------------------ */
+
+.shadow {
+  fill: var(--ink);
+  opacity: 0.08;
+}
+
+/* Varilla roscada: caño oscuro con filetes claros. */
+.rod {
+  fill: none;
+  stroke: var(--bug-metal-deep);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.thread {
+  fill: none;
+  stroke: var(--paper-raised);
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.joint {
+  fill: var(--bug-metal);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.jointHole {
+  fill: var(--ink);
+  opacity: 0.7;
+}
+
+.foot {
+  fill: var(--bug-metal);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+/* Cuerpo: tuerca de seis caras con una luz en el facet izquierdo. */
+.nutBody {
+  fill: var(--bug-metal);
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.facet {
+  fill: var(--paper-raised);
+  opacity: 0.42;
+}
+
+.seam {
+  fill: none;
+  stroke: var(--bug-metal-deep);
+  stroke-width: 1.4;
+  opacity: 0.5;
+}
+
+.rivets circle {
+  fill: var(--ink);
+  opacity: 0.32;
+}
+
+/* Nivel de burbuja: el instrumento que lo delata como ferretero. */
+.levelWell {
+  fill: var(--paper-sunken);
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+.levelVial {
+  fill: color-mix(in srgb, var(--live) 9%, var(--paper-raised));
+  stroke: var(--ink-soft);
+  stroke-width: 0.9;
+  opacity: 0.9;
+}
+
+.levelCross {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 0.8;
+  opacity: 0.45;
+}
+
+.bubbleBody {
+  fill: var(--live);
+}
+
+.levelGlint {
+  fill: var(--paper-raised);
+  opacity: 0.9;
+}
+
+/* Cabeza: marco de tuerca y cara de papel. */
+.headNut {
+  fill: var(--bug-metal);
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.face {
+  fill: var(--paper-raised);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+.faceTicks path {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+
+.eyeWhite {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+.pupil {
+  fill: var(--ink);
+}
+
+.glint {
+  fill: var(--paper-raised);
+}
+
+.eyesClosed path,
+.eyesHappy path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.brows path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.cheek {
+  fill: var(--bug-accent);
+  opacity: 0.5;
+}
+
+.mouthSmile,
+.mouthHappy {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.mouthO,
+.mouthTalk {
+  fill: var(--ink);
+}
+
+/* Antena: cinta métrica enrollada, con filetes y gancho. */
+.tapeRibbon {
+  fill: var(--bug-accent);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.tapeTicks {
+  fill: none;
+  stroke: var(--paper-raised);
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.tapeHook {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reel {
+  fill: var(--bug-metal);
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+.reelSlot {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+/* Llave en la mano derecha. */
+.wrenchBody {
+  fill: var(--bug-metal);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.wrenchHole {
+  fill: var(--ink);
+  opacity: 0.75;
+}
+
+.wrenchGrip {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.sparks path {
+  fill: none;
+  stroke: var(--live);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.alertMark path {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.alertMark circle {
+  fill: var(--danger);
+}
+
+/* --- Vida de reposo ---------------------------------------------------- */
+
+.body {
+  animation: breathe 4.6s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 60px 104px;
+}
+
+.head {
+  animation: head-bob 5.8s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 60px 58px;
+}
+
+.tape {
+  animation: tape-sway 4.4s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 60px 16px;
+}
+
+.armLeft {
+  animation: arm-sway-l 5.4s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 37px 70px;
+}
+
+.armRight {
+  animation: arm-sway-r 6.2s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 83px 70px;
+}
+
+.wrench {
+  animation: wrench-sway 5.2s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 95px 65px;
+}
+
+/* La burbuja del nivel nunca queda quieta del todo. */
+.levelBubble {
+  animation: bubble-drift 6.4s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 60px 78px;
+}
+
+.headMood,
+.tapeMood {
+  transform-box: view-box;
+  transition: transform 260ms var(--ease-out);
+}
+
+.headMood {
+  transform-origin: 60px 58px;
+}
+
+.tapeMood {
+  transform-origin: 60px 16px;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.01) translateY(-0.5px);
+  }
+}
+
+@keyframes head-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.6px);
+  }
+}
+
+@keyframes tape-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(2.4deg);
+  }
+}
+
+@keyframes arm-sway-l {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(1.8deg);
+  }
+}
+
+@keyframes arm-sway-r {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-1.6deg);
+  }
+}
+
+@keyframes wrench-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes bubble-drift {
+  0%,
+  100% {
+    transform: translateX(-0.8px);
+  }
+  50% {
+    transform: translateX(1px);
+  }
+}
+
+/* --- Caras y gestos ---------------------------------------------------- */
+
+.eyesClosed,
+.eyesHappy,
+.mouthHappy,
+.mouthO,
+.mouthTalk,
+.brows,
+.sparks,
+.alertMark {
+  opacity: 0;
+}
+
+.eyesOpen,
+.mouthSmile {
+  opacity: 1;
+}
+
+.eyesOpen,
+.eyesClosed,
+.eyesHappy,
+.mouthSmile,
+.mouthHappy,
+.mouthO,
+.mouthTalk,
+.brows,
+.sparks,
+.alertMark {
+  transition: opacity 90ms linear;
+}
+
+.pupils {
+  transform: translate(var(--eye-x), var(--eye-y));
+  transition: transform 220ms var(--ease-out);
+}
+
+/* Parpadeo: tapa los ojos abiertos un instante. */
+.bug[data-blink='true'] .eyesOpen {
+  opacity: 0;
+}
+
+.bug[data-blink='true'] .eyesClosed {
+  opacity: 1;
+}
+
+/* Curioso: inclina la cabeza y levanta la cinta. */
+.bug[data-mood='curious'] .headMood {
+  transform: rotate(-4deg);
+}
+
+.bug[data-mood='curious'] .tapeMood {
+  transform: rotate(7deg);
+}
+
+/* Feliz: ojos en arco, boca abierta, salto y llave al aire. */
+.bug[data-mood='happy'] .eyesOpen,
+.bug[data-mood='happy'] .eyesClosed {
+  opacity: 0;
+}
+
+.bug[data-mood='happy'] .eyesHappy {
+  opacity: 1;
+}
+
+.bug[data-mood='happy'] .mouthSmile {
+  opacity: 0;
+}
+
+.bug[data-mood='happy'] .mouthHappy {
+  opacity: 1;
+}
+
+.bug[data-mood='happy'] .tapeMood {
+  transform: rotate(5deg);
+}
+
+.bug[data-mood='happy'] .art {
+  animation: hop 560ms var(--ease-out);
+}
+
+.bug[data-mood='happy'] .wrench {
+  animation: wrench-wave 520ms var(--ease-out) 2;
+}
+
+.bug[data-mood='happy'] .sparks {
+  animation: sparks 700ms var(--ease-out);
+}
+
+/* Alerta: ceño, boca en O, cinta caída y un tirón de cabeza. */
+.bug[data-mood='alert'] .headMood {
+  transform: rotate(3deg) translateY(1px);
+}
+
+.bug[data-mood='alert'] .tapeMood {
+  transform: rotate(-12deg);
+}
+
+.bug[data-mood='alert'] .mouthSmile {
+  opacity: 0;
+}
+
+.bug[data-mood='alert'] .mouthO {
+  opacity: 1;
+}
+
+.bug[data-mood='alert'] .brows {
+  opacity: 1;
+}
+
+.bug[data-mood='alert'] .art {
+  animation: worry 420ms var(--ease-out);
+}
+
+.bug[data-mood='alert'] .alertMark {
+  animation: alert-pop 760ms var(--ease-out);
+}
+
+/* Hablando: boca que abre y cierra, cabeza que acompaña. */
+.bug[data-mood='talk'] .mouthSmile {
+  opacity: 0;
+}
+
+.bug[data-mood='talk'] .mouthTalk {
+  opacity: 1;
+  animation: talk-mouth 520ms ease-in-out infinite;
+}
+
+.bug[data-mood='talk'] .headMood {
+  animation: talk-head 900ms ease-in-out infinite;
+}
+
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-6px);
+  }
+  55% {
+    transform: translateY(1px);
+  }
+  75% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes worry {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+  75% {
+    transform: translateX(-1px);
+  }
+}
+
+@keyframes wrench-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-22deg);
+  }
+  65% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes sparks {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes alert-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.8);
+  }
+  25%,
+  70% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2px) scale(1);
+  }
+}
+
+@keyframes talk-mouth {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+  }
+  50% {
+    transform: scaleY(1.2);
+  }
+}
+
+@keyframes talk-head {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1px) rotate(1deg);
+  }
+}
+
+.sparks,
+.alertMark {
+  transform-box: view-box;
+  transform-origin: 60px 30px;
+}
+
+.mouthTalk {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* --- Monerías de reposo ------------------------------------------------ */
+
+.bug[data-mood='idle'][data-act='look-left'] .headMood {
+  transform: rotate(-5deg);
+}
+
+.bug[data-mood='idle'][data-act='look-right'] .headMood {
+  transform: rotate(5deg);
+}
+
+.bug[data-mood='idle'][data-act='look-left'] .tapeMood {
+  transform: rotate(4deg);
+}
+
+.bug[data-mood='idle'][data-act='look-right'] .tapeMood {
+  transform: rotate(-4deg);
+}
+
+.bug[data-mood='idle'][data-act='tap'] .legRight {
+  animation: tap 700ms ease-in-out;
+  transform-box: view-box;
+  transform-origin: 72px 99px;
+}
+
+/* El panel abierto: cinta atenta, sin cambiar la cara. */
+.bug[data-listening='true'][data-mood='idle'] .tapeMood {
+  transform: rotate(6deg);
+}
+
+@keyframes tap {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(6deg);
+  }
+  55% {
+    transform: rotate(-2deg);
+  }
+}
+
+/* --- Burbuja ----------------------------------------------------------- */
+
+.bubble {
+  position: absolute;
+  left: calc(100% + 9px);
+  top: 50%;
+  z-index: 2;
+  max-width: 190px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  box-shadow: 0 2px 8px rgb(23 24 26 / 0.08);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+.bubble::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-left: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--paper-raised);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.bug:hover .bubble,
+.bug:focus-visible .bubble,
+.bubble[data-note='true'] {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+@media (max-width: 720px) {
+  .bubble {
+    max-width: 132px;
+    font-size: var(--text-2xs);
+    white-space: normal;
+  }
+}
+
+/* --- Sin movimiento ---------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .head,
+  .tape,
+  .armLeft,
+  .armRight,
+  .wrench,
+  .levelBubble,
+  .legRight,
+  .headMood,
+  .mouthTalk,
+  .art,
+  .sparks,
+  .alertMark {
+    animation: none !important;
+  }
+
+  .figure,
+  .headMood,
+  .tapeMood,
+  .pupils,
+  .bubble {
+    transition: none !important;
+  }
+}

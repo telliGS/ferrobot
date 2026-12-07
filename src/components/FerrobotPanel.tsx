@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, type FormEvent } from 'react';
 import s from './FerrobotPanel.module.css';
+import { FerroBug } from './FerroBug';
 import type { Product, Variant } from '../data/catalog';
 import {
   answerFor,
@@ -80,6 +81,9 @@ export function FerrobotPanel({ open, products, onClose, onReveal }: FerrobotPan
       }}
     >
       <header className={s.head}>
+        <div className={s.headMark}>
+          <FerroBug mood={thinking ? 'talk' : 'idle'} live={false} />
+        </div>
         <div className={s.headText}>
           <p className={s.kicker}>Asistente de mostrador</p>
           <h2 className={s.title} id="ferrobot-title">

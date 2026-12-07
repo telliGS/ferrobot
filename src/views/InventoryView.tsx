@@ -5,6 +5,7 @@ import { AppShell } from '../components/AppShell';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useChrome } from '../app/chrome';
 import { categories, type Product, type Variant } from '../data/catalog';
+import { signalBug } from '../lib/bug';
 import { count, money } from '../lib/format';
 import { normalize } from '../lib/search';
 import { useStore } from '../store/useStore';
@@ -149,12 +150,14 @@ export function InventoryView({ initialQuery = '' }: InventoryViewProps) {
         ? 'Producto actualizado. Los cambios de stock quedaron en movimientos.'
         : 'Producto creado con su primera variante.',
     );
+    signalBug('happy', 'Stock al día', 1800);
     setEditor(null);
   }
 
   function archiveProduct(productId: string) {
     dispatch({ type: 'product/archive', productId, user: chrome.user.name });
     setNotice('Producto dado de baja. Se conserva en el historial de ventas.');
+    signalBug('happy', 'Baja registrada', 1800);
     setEditor(null);
   }
 
@@ -165,6 +168,7 @@ export function InventoryView({ initialQuery = '' }: InventoryViewProps) {
       user: chrome.user.name,
     });
     setNotice('Producto reactivado.');
+    signalBug('happy', 'Producto activo', 1800);
   }
 
   function saveSupplier(supplier: Supplier) {
@@ -174,6 +178,7 @@ export function InventoryView({ initialQuery = '' }: InventoryViewProps) {
         ? 'Proveedor actualizado.'
         : 'Proveedor agregado.',
     );
+    signalBug('happy', undefined, 1500);
     setSupplierEditor(null);
   }
 

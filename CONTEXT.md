@@ -149,6 +149,24 @@ una medida anterior sin recorrer las intermedias. Queda la **fila que se abre** 
 - Consultas probadas: `clavo 2`, `5/16`, bajo mínimo, sin stock, "agregá", "cobrame", "¿qué falta?",
   "agotado" y fuera de alcance.
 
+### Mascota: el bicho de taller
+
+- `src/components/FerroBug.tsx` dibuja a Ferrobot en SVG puro, sin imágenes ni dependencias: cuerpo de
+  tuerca, patas de varilla roscada, nivel de burbuja en el pecho, cinta métrica por antena y llave en
+  la mano. La primera versión (insecto tipo cucaracha) se descartó por pedido de Guille.
+- Vive en el **riel**, entre la navegación y la versión, para estar en toda la app sin tapar catálogo,
+  ticket ni cobro. Al hacer clic abre Ferrobot (`F5`); el login usa una instancia decorativa y el panel
+  una miniatura en la cabecera.
+- `src/lib/bug.ts` es un bus mínimo (`signalBug` / `onBugSignal`): las vistas avisan y el bicho
+  reacciona. No mueve controles, no cambia el foco ni dispara acciones.
+- Estados: `idle`, `curious`, `happy`, `alert`, `talk`. Vida de reposo: respiración, parpadeo irregular,
+  antena y brazos con vaivén, burbuja del nivel que deriva y ojos que siguen el puntero como máximo
+  2,2 px. `prefers-reduced-motion` apaga todo.
+- Señales conectadas: cambio de ruta (`curious`), búsqueda (`curious`), sin resultados (`alert`),
+  agregar variante (`happy` o `alert` si queda poco/sin stock), cobro (`happy`, "¡Cobrado!"), abrir
+  Ferrobot (`talk`), guardar producto/proveedor, exportar CSV, backup y errores de archivo.
+- Tamaño: 64 px en el riel (54/46 px por altura), 76 px en el login y 44 px en el panel.
+
 ### Navegación, roles y atajos
 
 - Navegación por **estado**, sin router (D-05 sigue pendiente). Los permisos se aplican en
@@ -159,7 +177,7 @@ una medida anterior sin recorrer las intermedias. Queda la **fila que se abre** 
 - En Ayuda, los atajos de administración se marcan como "solo administración" cuando el usuario
   es vendedor, y el botón "Abrir Inventario" no se muestra.
 
-## Verificación (05/12/2026)
+## Verificación (05/12/2026 y 07/12/2026)
 
 - `npm run build` y `npm run lint` verdes después del fix de `bestVariant` y del ajuste responsive.
 - Navegador (1447×904): Tablero con 19 alertas (2 sin stock, 17 bajo mínimo), 8 ventas y consola limpia.
@@ -197,6 +215,15 @@ no cambia el ancho):
 - A 901 px con Ferrobot abierto, la fila pasó de 472 px mínimos a dos bandas para no perder el
   nombre ni el botón AGREGAR.
 
+### Mascota (07/12/2026)
+
+- `npm run build` y `npm run lint` verdes.
+- Navegador: el bicho se lee a 64 px en el riel y a 44 px en el panel; login y POS sin desborde.
+- Reacciones verificadas: búsqueda, sin resultados, agregar con stock bajo ("Queda poco stock") y
+  cobro. El clic en el riel abre Ferrobot y el hover muestra "Ferrobot · F5".
+- La primera pasada del SVG se vio oscura porque faltaban los estilos de las capas nuevas; se
+  reescribió `FerroBug.module.css` con metal claro, cara de papel y acentos medidos.
+
 ## Decisiones implementadas en el prototipo (sujetas a aprobación)
 
 Ninguna de estas reemplaza al registro `docs/decisiones.md`; son el estado **de la demo**, no una
@@ -212,6 +239,7 @@ decisión del grupo.
 - **D-27:** backups y ayuda implementados como prototipo.
 - **D-31:** cantidad editable en la línea del ticket.
 - **D-33:** Ferrobot solo consulta el catálogo; no modifica la nota de venta.
+- **Mascota:** bicho de taller en el riel; reacciona con señales y no modifica la interfaz.
 
 ## Rama `fran`
 

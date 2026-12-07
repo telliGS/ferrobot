@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import s from './AppShell.module.css';
+import { FerroBug } from './FerroBug';
 import { useChrome, type Route } from '../app/chrome';
+import { signalBug } from '../lib/bug';
 import { numericDate, time } from '../lib/format';
 import type { Role } from '../store/types';
 
@@ -80,6 +82,11 @@ export function AppShell({ section, guide, children }: AppShellProps) {
     return () => window.clearInterval(id);
   }, []);
 
+  /* Cada cambio de módulo es un gesto chico: el bicho mira para el riel. */
+  useEffect(() => {
+    signalBug('curious', undefined, 900);
+  }, [chrome.route]);
+
   const visibleSections = sections.filter((item) => item.roles.includes(chrome.user.role));
 
   return (
@@ -138,6 +145,15 @@ export function AppShell({ section, guide, children }: AppShellProps) {
         </nav>
 
         <div className={s.railFoot}>
+          <div className={s.bugDock}>
+            <FerroBug
+              onOpen={chrome.toggleAssistant}
+              label="Abrir Ferrobot"
+              hint="Ferrobot · F5"
+              shortcut="F5"
+              listening={chrome.assistantOpen}
+            />
+          </div>
           <span aria-hidden="true">v0.2</span>
           <button
             type="button"

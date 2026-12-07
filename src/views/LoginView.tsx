@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import s from './LoginView.module.css';
 import { BrandMark } from '../components/BrandMark';
+import { FerroBug } from '../components/FerroBug';
 import { demoUsers, shop } from '../data/shop';
+import { signalBug } from '../lib/bug';
 import type { SessionUser } from '../store/types';
 
 type LoginViewProps = {
@@ -38,6 +40,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
   function enter(user: SessionUser) {
     setError('');
     setPending(true);
+    signalBug('happy', undefined, 1200);
     timer.current = window.setTimeout(() => onLogin(user), 260);
   }
 
@@ -51,10 +54,12 @@ export function LoginView({ onLogin }: LoginViewProps) {
 
     if (!user) {
       setError('No existe ese usuario en la demo.');
+      signalBug('alert', undefined, 1800);
       return;
     }
     if (user.password !== password) {
       setError('La contraseña de demostración es “demo”.');
+      signalBug('alert', undefined, 1800);
       passwordRef.current?.focus();
       passwordRef.current?.select();
       return;
@@ -93,6 +98,14 @@ export function LoginView({ onLogin }: LoginViewProps) {
               </li>
             ))}
           </ul>
+        </div>
+
+        <div className={s.mascot}>
+          <FerroBug label="Ferrobot, el ayudante de mostrador" />
+          <p className={s.mascotText}>
+            <strong>Ferrobot</strong> te espera adentro: busca, cobra y repone
+            con vos. Es un bicho de taller, no un adorno.
+          </p>
         </div>
 
         <p className={s.footNote}>

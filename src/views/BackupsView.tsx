@@ -5,6 +5,7 @@ import { AppShell } from '../components/AppShell';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { shop } from '../data/shop';
 import { count, dateTime } from '../lib/format';
+import { signalBug } from '../lib/bug';
 import {
   buildBackup,
   formatSize,
@@ -66,6 +67,7 @@ export function BackupsView() {
     dispatch({ type: 'backup/add', backup: record });
     setError('');
     setNotice(`Copia descargada (${formatSize(sizeKb)}) y registrada en el historial.`);
+    signalBug('happy', 'Copia lista', 1800);
   }
 
   async function onFile(file: File | undefined) {
@@ -78,6 +80,7 @@ export function BackupsView() {
 
     if (!result.ok) {
       setError(result.error);
+      signalBug('alert', 'Archivo inválido', 2000);
       return;
     }
 
@@ -86,6 +89,7 @@ export function BackupsView() {
       fileName: file.name,
       sizeKb: Math.max(1, Math.round(file.size / 1024)),
     });
+    signalBug('curious', undefined, 1200);
   }
 
   function confirmRestore() {

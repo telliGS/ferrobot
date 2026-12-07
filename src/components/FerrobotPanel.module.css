@@ -39,14 +39,20 @@
 .head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: var(--space-3);
   flex-shrink: 0;
   padding: var(--space-4) var(--space-4) var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 
+.headMark {
+  --bug-size: 44px;
+  flex-shrink: 0;
+  margin-top: -2px;
+}
+
 .headText {
+  flex: 1;
   min-width: 0;
 }
 
@@ -90,7 +96,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0 0;
+  margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0 auto;
   flex-shrink: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);

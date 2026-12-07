@@ -71,6 +71,8 @@
 - **D-29/D-30:** marca y descripción cargadas en el mock; la imagen sigue reemplazada por una estampa de dos letras.
 - **D-31:** cantidad editable en la línea del ticket (aprobada por Guille).
 - **D-33:** Ferrobot determinístico, solo catálogo, sin modificar la nota de venta.
+- **Mascota:** bicho de taller en el riel; reacciona a búsqueda, stock, cobro y backups sin tocar
+  controles, foco ni acciones. SVG puro, sin dependencias.
 
 ## Pendientes de verificación técnica
 

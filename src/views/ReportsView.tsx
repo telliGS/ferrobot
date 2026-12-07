@@ -7,6 +7,7 @@ import { shop } from '../data/shop';
 import { paymentMethods } from '../data/sale';
 import { count, dateTime, money } from '../lib/format';
 import { csvSlug, downloadCsv } from '../lib/csv';
+import { signalBug } from '../lib/bug';
 import { useStore } from '../store/useStore';
 import {
   alertsOf,
@@ -146,6 +147,7 @@ export function ReportsView() {
 
     rows.push([], ['Datos de demostración. No es un comprobante fiscal.']);
     downloadCsv(`ferrobot-${csvSlug(reportTitle)}-${stamp}.csv`, rows);
+    signalBug('happy', 'CSV listo', 1800);
   }
 
   return (

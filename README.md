@@ -49,8 +49,9 @@ ventas y los movimientos vuelven al mock inicial en cada recarga.
   variante, agregarla a la nota, ajustar cantidades con el teclado y cobrar.
 - **Ticket persistente:** la nota sobrevive a la navegación entre módulos; el
   precio se congela al agregar la línea.
-- **Ferrobot:** abrir con el riel `IA` o `F5`; preguntar por precio, stock,
-  mínimo o medidas; "Ver en el catálogo" deja la variante seleccionada.
+- **Ferrobot:** abrir con el riel `IA`, el bicho del riel o `F5`; preguntar por
+  precio, stock, mínimo o medidas; "Ver en el catálogo" deja la variante
+  seleccionada. El bicho reacciona a la búsqueda, al stock y al cobro.
 - **Tablero:** métricas del día, ventas de los últimos 7 días, alertas de stock
   y últimas ventas.
 - **Inventario:** alta, edición y baja lógica de productos y variantes; ajustes
@@ -69,10 +70,10 @@ Atajos: `F1` POS, `F2` buscador, `F3` Inventario, `F4` Reportes, `F5` Ferrobot,
 ```
 src/
   app/          sesión, rutas por estado y atajos (AppRoot, chrome)
-  components/   AppShell, BrandMark, FerrobotPanel, ReceiptSheet, BootDial
+  components/   AppShell, BrandMark, FerroBug, FerrobotPanel, ReceiptSheet, BootDial
   store/        tipos, reducer, estado inicial, selectores y provider
   views/        Login, POS, Tablero, Inventario, Reportes, Backups, Ayuda
-  lib/          búsqueda, formato es-AR, Ferrobot, CSV y backup JSON
+  lib/          búsqueda, formato es-AR, Ferrobot, señales del bicho, CSV y backup JSON
   data/         catálogo, historial de ventas, proveedores y usuarios mock
   styles/       tokens, base y estilos compartidos de página
 docs/

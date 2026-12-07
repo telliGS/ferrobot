@@ -12,6 +12,7 @@ import { FerrobotPanel } from '../components/FerrobotPanel';
 import { ReceiptSheet } from '../components/ReceiptSheet';
 import { categories, type Product, type Variant } from '../data/catalog';
 import { paymentMethods } from '../data/sale';
+import { signalBug } from '../lib/bug';
 import { count, money, receiptNumber } from '../lib/format';
 import { searchProducts, stockState, type Hit } from '../lib/search';
 import { useStore } from '../store/useStore';
@@ -76,9 +77,28 @@ export function PosView({
     rowRefs.current[safeIndex]?.scrollIntoView({ block: 'nearest' });
   }, [listFocused, safeIndex, query]);
 
+  /* El bicho acompaña la búsqueda y avisa una sola vez cuando no hay nada. */
+  const lastResultCount = useRef(results.length);
+
+  useEffect(() => {
+    const hasQuery = query.trim().length > 0;
+    if (hasQuery && results.length === 0 && lastResultCount.current !== 0) {
+      signalBug('alert', 'No encontré eso', 1800);
+    }
+    lastResultCount.current = results.length;
+  }, [query, results.length]);
+
+  useEffect(() => {
+    if (assistantOpen) signalBug('talk', undefined, 1400);
+  }, [assistantOpen]);
+
   const addVariant = useCallback(
     (variant: Variant) => {
       dispatch({ type: 'ticket/add', variantId: variant.id });
+      const state = stockState(variant);
+      if (state === 'low') signalBug('alert', 'Queda poco stock', 2000);
+      else if (state === 'out') signalBug('alert', 'Sin stock', 1800);
+      else signalBug('happy', undefined, 1300);
     },
     [dispatch],
   );
@@ -248,6 +268,9 @@ export function PosView({
               onChange={(event) => {
                 setQuery(event.target.value);
                 setActiveIndex(0);
+                if (event.target.value.trim()) {
+                  signalBug('curious', undefined, 1100);
+                }
               }}
               onKeyDown={onSearchKeyDown}
               placeholder="Buscar por nombre, código o medida"
@@ -495,6 +518,7 @@ export function PosView({
           sale={lastSale}
           onClose={() => {
             dispatch({ type: 'sale/dismiss' });
+            signalBug('happy', '¡Cobrado!', 2600);
             setQuery('');
             setActiveIndex(0);
             inputRef.current?.focus();
