@@ -74,8 +74,10 @@
 - **D-33:** Ferrobot determinístico, solo catálogo, sin modificar la nota de venta.
 - **Mascota:** bicho de taller en el riel; reacciona a búsqueda, stock, cobro y backups sin tocar
   controles, foco ni acciones. SVG puro, sin dependencias.
-- **Tablero ADMIN (15/12/2026):** flag de copias/rollback, balance financiero mensual, logs de
-  actividad, nuevos ingresos a la base y acciones Subir producto / Preguntar a Ferrobot / Abrir POS.
+- **Tablero ADMIN (15/12/2026, recompuesto 16/12/2026):** cuatro cifras, tablero de dos columnas
+  (arqueo por medio de pago, alertas, últimas ventas y auditoría), franja de copias/rollback, logs de
+  actividad y nuevos ingresos a la base; acciones Preguntar a Ferrobot / Abrir POS / Nuevo producto /
+  Exportar CSV / Crear backup / Restaurar backup.
 - **Empleados (15/12/2026):** prototipo admin-only (F9), baja lógica, reactivación, usuario único,
   clave `demo` y restablecimiento simulado; no permite autobaja ni autocambio de rol.
 - **Mi turno (15/12/2026):** franja visible en la nota de venta + diálogo con ventas de hoy del

@@ -28,7 +28,7 @@ Regularidad: **aprobada**. Falta la instancia de **evaluación final del softwar
 |---|---|---|---|
 | Punto de Venta (POS) | CU-01 | Vendedor / Admin | Completo con datos mock; incluye franja y diálogo “Mi turno” |
 | Asistente de IA | CU-02 | Todos | Ferrobot determinístico, solo catálogo; integrado en POS y como panel superpuesto en el resto de las vistas |
-| Tablero ADMIN | CU-03 | Administrador | Métricas, flag de backups/rollback, balance mensual, logs de actividad, nuevos ingresos, 7 días, alertas y últimas ventas |
+| Tablero ADMIN | CU-03 | Administrador | Cifras del día y del mes, arqueo por medio de pago, copias/rollback, logs de actividad, nuevos ingresos, 7 días, alertas y últimas ventas |
 | Reportes y Alertas | CU-03 | Administrador | Tres reportes, CSV e impresión |
 | Catálogo e Inventario | CU-04 | Administrador | ABM de productos, variantes y proveedores |
 | Empleados | (prototipo, no listado en el informe) | Administrador | ABM de usuarios demo, baja lógica, reactivación y restablecimiento simulado de clave. `[Pendiente grupo]` alcance real |
@@ -110,7 +110,7 @@ Dirección visual: **Nonio** (metrología de taller). Contrato completo en `DESI
 | POS completo | `src/views/PosView.tsx` | búsqueda, nota persistente, “Mi turno”, cobro y comprobante |
 | Mi turno | `src/components/ShiftDialog.tsx`, franja en `PosView` | ventas de hoy del vendedor, totales, desglose y comprobantes |
 | Comprobante | `src/components/ReceiptSheet.tsx` | trampa de foco e impresión |
-| Tablero | `src/views/DashboardView.tsx` | ADMIN ampliado: flag backups, balance, logs, nuevos ingresos, 7 días, alertas y últimas ventas |
+| Tablero | `src/views/DashboardView.tsx` | ADMIN: cifras, arqueo por medio de pago, alertas, últimas ventas, copias, logs, nuevos ingresos, 7 días y salud del inventario |
 | Empleados | `src/views/StaffView.tsx` | alta/edición, baja lógica, reactivación y clave `demo` simulada |
 | Inventario | `src/views/InventoryView.tsx` | ABM de productos, variantes y proveedores; `initialNewProduct` desde Tablero |
 | Reportes | `src/views/ReportsView.tsx` | ventas, stock crítico y rotación; CSV e impresión |
@@ -171,23 +171,24 @@ una medida anterior sin recorrer las intermedias. Queda la **fila que se abre** 
 
 ### Tablero ADMIN
 
-- Cabecera con tres acciones: **Subir producto** (abre Inventario con el diálogo “Alta de producto”
-  mediante `initialNewProduct`), **Preguntar a Ferrobot** (abre el overlay sin cambiar de ruta) y
-  **Abrir POS**.
-- **Flag “Copias de seguridad · rollback”**: última copia con fecha, hora y estado, contador de copias
-  (“5 copias”), CTA “Abrir Backups” y estado vacío “Todavía no hay ninguna copia registrada.”
-- Métricas: ventas de hoy, ticket promedio 7 días, alertas de stock (sin stock / bajo mínimo) e
-  inventario valorizado a precio de venta (D-11).
-- **Balance financiero mensual**: ingresos del mes, comprobantes, ticket promedio y artículos vendidos;
-  reparto por Efectivo / Transferencia / Tarjeta con barras y métodos en cero incluidos; nota de que
-  no hay costo ni margen (D-11).
+- Cifras superiores: ventas de hoy, recaudación del mes (comprobantes y ticket promedio),
+  inventario valorizado a precio de venta (D-11) y alertas de stock (bajo mínimo / sin stock).
+- **Tablero en dos columnas**, cuatro paneles: **Arqueo y medios de pago** (tabla por Efectivo /
+  Transferencia / Tarjeta con comprobantes y total, más ventas por vendedor y acceso a Reportes),
+  **Alertas de reposición** (producto, código, medida, stock / mínimo, marca y acceso a Inventario),
+  **Últimas ventas · trazabilidad** y **Acciones de administración y logs**.
+- **Acciones**: **Preguntar a Ferrobot** (abre el overlay sin cambiar de ruta), **Abrir POS**,
+  **+ Nuevo producto** (abre Inventario con el diálogo “Alta de producto” mediante
+  `initialNewProduct`), **Exportar CSV** del mes, **Crear backup** (descarga el JSON y registra la
+  copia) y **Restaurar backup** (abre Backups).
+- **Franja de copias**: última copia con fecha, hora y estado, contador (“5 copias”) y estado vacío
+  “Todavía no hay ninguna copia registrada.”
 - **Logs de actividad**: `src/data/activity.ts` combina 4 sesiones mock con ventas, movimientos y
   copias derivados del estado; hora relativa/corta y etiquetas por tipo (`sesión`, `venta`, `stock`,
   `respaldo`) con tonos.
 - **Nuevos ingresos a la base**: movimientos `entrada` o `ajuste` positivo, ordenados por fecha, con
   producto, medida, cantidad, motivo y quién registró.
-- Además: gráfico de últimos 7 días, reposición pendiente con acceso a alertas, salud de inventario,
-  últimas ventas.
+- Además: gráfico de últimos 7 días y salud de inventario en dos columnas al pie.
 
 ### Empleados (prototipo, `[Pendiente grupo]`)
 
@@ -319,6 +320,18 @@ no cambia el ancho):
 - Responsive del POS con la franja nueva y del overlay: media queries ya previstas (380 px ≤1266 para
   el overlay; franja con texto que envuelve y botón fijo); sin desborde en 1920×943.
 
+### Tablero ADMIN, nueva composición (16/12/2026)
+
+- `npm run build` y `npm run lint` verdes.
+- Composición revisada en 1920×1000, 1440×900, 1100×900 y 700×900: cuatro cifras arriba (2×2 por
+  debajo de 1100 y una columna por debajo de 640), tablero de dos columnas que pasa a una; sin
+  desborde horizontal (`docW = winW`) ni errores de consola.
+- Las seis acciones entran en una fila a 1440: “Preguntar a Ferrobot” abre el overlay sin cambiar de
+  título ni de ruta y `Esc` lo cierra; “Abrir POS” navega al mostrador.
+- Copias: “Última copia: 15 de dic de 2026 · 21:45 · completa” con contador “5 copias”.
+- Al abrir la demo el 16/12 el store en memoria arranca sin ventas del día: “Ventas hoy” muestra
+  $ 0,00 y la barra de “hoy” queda vacía; las 8 ventas históricas siguen contando en el mes.
+
 ## Decisiones implementadas en el prototipo (sujetas a aprobación)
 
 Ninguna de estas reemplaza al registro `docs/decisiones.md`; son el estado **de la demo**, no una
@@ -335,9 +348,10 @@ decisión del grupo.
 - **D-31:** cantidad editable en la línea del ticket.
 - **D-33:** Ferrobot solo consulta el catálogo; no modifica la nota de venta.
 - **Mascota:** bicho de taller en el riel; reacciona con señales y no modifica la interfaz.
-- **Tablero ADMIN (15/12/2026):** flag de copias/rollback, balance mensual, logs de actividad y
-  “Nuevos ingresos a la base” (entradas y ajustes positivos); acciones Subir producto, Preguntar a
-  Ferrobot y Abrir POS.
+- **Tablero ADMIN (15/12/2026, recompuesto 16/12/2026):** cuatro cifras, tablero de dos columnas
+  (arqueo por medio de pago, alertas, últimas ventas y auditoría), franja de copias/rollback, logs de
+  actividad y “Nuevos ingresos a la base”; acciones Preguntar a Ferrobot, Abrir POS, Nuevo producto,
+  Exportar CSV, Crear backup y Restaurar backup.
 - **Empleados (15/12/2026):** prototipo admin-only con baja lógica, reactivación, clave `demo` y
   restablecimiento simulado; alcance real `[Pendiente grupo]`.
 - **Mi turno (15/12/2026):** franja visible en la nota de venta y diálogo con ventas de hoy, totales,

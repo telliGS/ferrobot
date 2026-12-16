@@ -57,10 +57,12 @@ las ventas, los empleados y los movimientos vuelven al mock inicial en cada reca
   vista actual sin cambiar de ruta; elegir una tarjeta “Ver en el POS” lleva al
   POS con la variante señalada. El bicho reacciona a la búsqueda, al stock y al
   cobro.
-- **Tablero ADMIN:** flag de copias de seguridad/rollback, métricas del día,
-  balance financiero mensual con reparto por forma de pago, logs de actividad,
-  nuevos ingresos a la base, últimos 7 días, alertas y últimas ventas. Acciones
-  “Subir producto”, “Preguntar a Ferrobot” y “Abrir POS”.
+- **Tablero ADMIN:** cuatro cifras (ventas de hoy, recaudación del mes,
+  inventario valorado y alertas), tablero en dos columnas con arqueo por medio de
+  pago, alertas de reposición, últimas ventas y auditoría, más copias de
+  seguridad/rollback, nuevos ingresos, últimos 7 días y salud del inventario.
+  Acciones “Preguntar a Ferrobot”, “Abrir POS”, “Nuevo producto”, “Exportar CSV”,
+  “Crear backup” y “Restaurar backup”.
 - **Inventario:** alta, edición y baja lógica de productos y variantes; ajustes
   de stock con movimiento trazable; ABM de proveedores.
 - **Empleados:** alta, edición, baja lógica, reactivación y restablecimiento
