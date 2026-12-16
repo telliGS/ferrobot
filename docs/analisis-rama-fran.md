@@ -1,6 +1,6 @@
 # Rama `fran` — análisis para el grupo
 
-> **Fecha:** 05/12/2026
+> **Fecha:** 05/12/2026 (anexo backend y dump: 15/12/2026)
 > **Base:** `d23e583` · **Rama analizada:** `fran` (`2adbd8b`, `1fd2c27`)
 > **Autor:** Guillermo Telli (QA)
 >
@@ -232,3 +232,48 @@ forman parte de la rama.
 - No se agregó ninguna dependencia al `package.json`.
 - Los scripts de validación viven en el worktree temporal
   `C:\Users\Guille\AppData\Local\Temp\ferrobot-fran` y no se commitean.
+
+---
+
+## Anexo 15/12/2026 — backend `ferrobot-back` y dump MySQL
+
+> Revisión informativa. **No se conectó nada**: Fran pidió por WhatsApp (15/12/2026,
+> 1:00 p. m.) “no lo conectes todavía”. El frente sigue con datos mock aislados.
+
+### 1. Backend `ferrobot-back`
+
+- **Repo oficial a futuro:** `https://github.com/FranciscoRestano/ferrobot-back`.
+- **Clon local:** `C:\Users\Guille\AppData\Local\Temp\opencode\ferrobot-back`, rama `main`
+  en `f2ca8ae` (fuera del repo del frontend).
+- **Qué incluye:** Express + TypeScript, JWT/RBAC, módulos de catálogo, ventas,
+  stock, alertas, reportes, auditoría, backups y RAG (Groq/Ollama), con tests.
+- **Bloqueante en clon limpio:** no compila porque `src/routes/index.ts(5,31)` importa
+  `../modules/backups` y la línea 10 del `.gitignore` (`backups/`) ignora
+  `src/modules/backups/`. Fix recomendado: cambiar la regla a `/backups/` y agregar
+  el módulo con `git add -f src/modules/backups` (o quitar el import). Fran dijo
+  que no es prioridad.
+- **A verificar con el grupo:** hueco de permisos/credenciales, `seed`, tests y cómo
+  se conecta con la sesión simulada del frontend; Groq depende de internet y para
+  la demo local el camino debe ser Ollama.
+
+### 2. Dump MySQL `ferreteria_pos_init.sql`
+
+- **Ubicación:** `C:\Users\Guille\Documentos\Facultad\3er Año\tallerintegracion\ferreteria_pos_init.sql`
+  (fuera del repo).
+- **Estado:** UTF-8 válido, validado sintácticamente contra MySQL 9.7.4; 12 tablas +
+  1 vista. Los bytes aparentemente raros son embeddings `_binary`, no corrupción.
+- **Usuarios:** `admin`, `fran` y `guille` activos; `pedro` inactivo.
+- **Catálogo:** 26 productos / 80 variantes / 10 categorías / 6 proveedores, con los
+  problemas de seed ya descritos en la sección 2 (salto variante 75, movimientos
+  faltantes, alertas incompletas, producto 6 mezclado).
+
+### 3. Estado de la integración y pendientes
+
+- **Congelado** hasta que Fran lo pida: no se tocó Docker, MySQL, login real ni API.
+- **Entorno actual:** Docker Desktop 29.4.3 detenido, MySQL no instalado, Ollama sin
+  confirmar; sin test runner en el frontend (D-16).
+- **`[Pendiente grupo]`:** MySQL vs. SQLite; catálogo fuente de verdad (26/80 del dump
+  vs. 12/46 del mock); corrección del seed; permisos y credenciales; D-36; D-04, D-05,
+  D-06, D-09…D-13, D-16, D-19, D-27, D-33, D-34; si el administrador también vende
+  desde el POS; si “nuevos ingresos a BD” eran altas de productos; margen con costo
+  (D-11/D-28).

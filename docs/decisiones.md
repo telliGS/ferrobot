@@ -54,12 +54,13 @@
 | D-35 | **Herramientas de IA de proceso** (`ub-mode`, `security-audit`, `rederive`) | Propuesta | Se instalan como skills globales de OpenCode, fuera del repo y sin dependencias para la demo. `ub-mode` como disciplina de TDD; `security-audit` para la etapa backend; `rederive` pendiente de `python3`. ECC y los 99 skills no se adoptan. Detalle en `docs/referencias-ia.md` | Bajo |
 | D-36 | **Integración de la rama `fran`** (esquema MySQL, seed y prototipo Python) | Pendiente grupo | Analizada en `docs/analisis-rama-fran.md`. No mergear tal cual: corregir el seed (salto de la variante 75, movimientos faltantes, 10 alertas ausentes, producto 6 mezclado), unificar el catálogo con el frontend y decidir MySQL local vs. SQLite | Alto |
 
-## Implementado en el prototipo (05/12/2026)
+## Implementado en el prototipo (05/12/2026, ampliado 15/12/2026)
 
 > Estas piezas existen en la demo, pero **no cierran** las decisiones: el grupo
 > todavía tiene que aprobarlas. El detalle técnico está en `CONTEXT.md`.
 
 - **D-03:** login simulado `admin/demo` y `vendedor/demo`; sesión en `sessionStorage`; sin backend.
+  Desde el 15/12/2026 se resuelve contra `state.staff` (3 empleados demo, `pedro` inactivo rechazado).
 - **D-04:** propuesta aplicada en la demo: Administración ve todo; Mostrador solo POS y Ayuda.
 - **D-05:** navegación por estado, sin router; permisos centralizados en `AppRoot.navigate`.
 - **D-06:** CSS Modules + tokens, sin dependencias nuevas.
@@ -73,6 +74,14 @@
 - **D-33:** Ferrobot determinístico, solo catálogo, sin modificar la nota de venta.
 - **Mascota:** bicho de taller en el riel; reacciona a búsqueda, stock, cobro y backups sin tocar
   controles, foco ni acciones. SVG puro, sin dependencias.
+- **Tablero ADMIN (15/12/2026):** flag de copias/rollback, balance financiero mensual, logs de
+  actividad, nuevos ingresos a la base y acciones Subir producto / Preguntar a Ferrobot / Abrir POS.
+- **Empleados (15/12/2026):** prototipo admin-only (F9), baja lógica, reactivación, usuario único,
+  clave `demo` y restablecimiento simulado; no permite autobaja ni autocambio de rol.
+- **Mi turno (15/12/2026):** franja visible en la nota de venta + diálogo con ventas de hoy del
+  vendedor, totales, desglose por pago y comprobantes.
+- **Ferrobot global (15/12/2026):** overlay en la vista actual sin cambiar de ruta; la tarjeta “Ver en
+  el POS” es lo único que lleva al POS y selecciona la variante.
 
 ## Pendientes de verificación técnica
 
