@@ -1,6 +1,6 @@
 import { products } from '../data/catalog';
 import { initialBackups, initialMovements, initialSales } from '../data/history';
-import { initialSuppliers } from '../data/shop';
+import { initialSuppliers, initialStaff } from '../data/shop';
 import type { StoreState } from './types';
 
 /** Copia profunda del catálogo: el store puede vender y ajustar sin tocar el mock. */
@@ -18,6 +18,7 @@ export function createInitialState(): StoreState {
     movements: initialMovements,
     suppliers: initialSuppliers,
     backups: initialBackups,
+    staff: initialStaff.map((member) => ({ ...member })),
     ticket: [],
     payment: 'efectivo',
     nextSequence: 43,

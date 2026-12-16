@@ -14,6 +14,7 @@ const shortcuts = [
   { keys: 'F6', action: 'Abrir esta ayuda', adminOnly: false },
   { keys: 'F7', action: 'Abrir el Tablero', adminOnly: true },
   { keys: 'F8', action: 'Abrir Backups', adminOnly: true },
+  { keys: 'F9', action: 'Abrir Empleados', adminOnly: true },
   { keys: '↓ / ↑', action: 'Recorrer los resultados del POS', adminOnly: false },
   { keys: '← / →', action: 'Cambiar de medida en la fila activa', adminOnly: false },
   { keys: 'Enter', action: 'Agregar la variante al ticket', adminOnly: false },
@@ -26,13 +27,13 @@ const modules = [
     id: 'pos',
     code: 'CU-01',
     title: 'Punto de venta',
-    text: 'Buscá por nombre, código o medida. Elegí la variante, agregala con Enter y cobrá con Ctrl+Enter. La nota se conserva si cambiás de módulo.',
+    text: 'Buscá por nombre, código o medida. Elegí la variante, agregala con Enter y cobrá con Ctrl+Enter. La nota se conserva si cambiás de módulo. Con «Mi turno» controlás tus ventas del día y el desglose por forma de pago.',
   },
   {
     id: 'ferrobot',
     code: 'CU-02',
     title: 'Ferrobot',
-    text: 'Responde precio, stock y medidas del catálogo local. No modifica el ticket, no inventa datos y no habla de ventas ni proveedores.',
+    text: 'Responde precio, stock y medidas del catálogo local. Se abre sobre la vista actual sin cambiar de módulo; elegir una tarjeta es lo que lleva al POS con esa variante señalada. No modifica el ticket, no inventa datos y no habla de ventas ni proveedores.',
   },
   {
     id: 'inventario',
@@ -56,7 +57,13 @@ const modules = [
     id: 'tablero',
     code: 'CU-03',
     title: 'Tablero',
-    text: 'Ventas del día, evolución de siete días, alertas de reposición y salud del inventario. Es la vista de Administración, no del mostrador.',
+    text: 'Vista de Administración: balance del mes, flag de copias (rollback), logs de actividad, ingresos recientes, evolución de siete días, alertas y salud del inventario. Desde acá se sube un producto o se abre Ferrobot.',
+  },
+  {
+    id: 'empleados',
+    code: '—',
+    title: 'Empleados',
+    text: 'Padrón de usuarios con rol de Administración o Mostrador. Permite altas, edición, baja lógica, reactivación y restablecer la clave de demostración. Solo lo ve Administración.',
   },
 ];
 
@@ -208,6 +215,15 @@ export function HelpView() {
                     <p>
                       No. El ticket vive en el store compartido y se conserva al ir a
                       Inventario o Reportes. Volvé al POS y la nota sigue ahí.
+                    </p>
+                  </details>
+
+                  <details className={s.faq}>
+                    <summary>¿Qué muestra “Mi turno”?</summary>
+                    <p>
+                      Las ventas de hoy registradas a tu nombre: cantidad, artículos, total
+                      y desglose por forma de pago. Se abre desde el botón en la cabecera
+                      de la nota de venta y coincide con el cierre de caja del backend.
                     </p>
                   </details>
 

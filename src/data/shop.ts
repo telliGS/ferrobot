@@ -1,4 +1,4 @@
-import type { SessionUser, Supplier } from '../store/types';
+import type { SessionUser, StaffMember, Supplier } from '../store/types';
 
 /**
  * Identidad y usuarios de demostración.
@@ -30,6 +30,23 @@ export const demoUsers: SessionUser[] = [
     username: 'vendedor',
     password: 'demo',
     initials: 'LF',
+  },
+];
+
+/**
+ * Padrón inicial de empleados. Suma un empleado ficticio dado de baja para
+ * mostrar el estado inactivo sin quitarte un perfil con el que entrar.
+ */
+export const initialStaff: StaffMember[] = [
+  ...demoUsers.map((user) => ({ ...user, active: true })),
+  {
+    id: 'u-pedro',
+    name: 'Pedro Gómez',
+    role: 'vendedor',
+    username: 'pedro',
+    password: 'demo',
+    initials: 'PG',
+    active: false,
   },
 ];
 

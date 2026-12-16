@@ -23,6 +23,10 @@ type FerrobotPanelProps = {
   products: Product[];
   onClose: () => void;
   onReveal: (productId: string, variantId: string) => void;
+  /** Superpuesto a la vista actual, para módulos que no son el POS. */
+  overlay?: boolean;
+  /** Texto de la acción de cada tarjeta; cambia según dónde se abre el panel. */
+  revealLabel?: string;
 };
 
 /**
@@ -30,7 +34,14 @@ type FerrobotPanelProps = {
  * Panel no modal: se puede seguir mirando el catálogo y la nota de venta.
  * Sin burbujas, sin emojis, sin mascota. La conversación es un registro.
  */
-export function FerrobotPanel({ open, products, onClose, onReveal }: FerrobotPanelProps) {
+export function FerrobotPanel({
+  open,
+  products,
+  onClose,
+  onReveal,
+  overlay = false,
+  revealLabel = 'Ver en el catálogo',
+}: FerrobotPanelProps) {
   const answer = useCallback((text: string) => answerFor(text, products), [products]);
   const { turns, thinking, draft, setDraft, send } = useFerrobot(answer);
 
@@ -68,7 +79,7 @@ export function FerrobotPanel({ open, products, onClose, onReveal }: FerrobotPan
   return (
     <aside
       id="ferrobot"
-      className={s.panel}
+      className={overlay ? `${s.panel} ${s.panelOverlay}` : s.panel}
       data-open={open}
       inert={!open}
       aria-labelledby="ferrobot-title"
@@ -140,6 +151,7 @@ export function FerrobotPanel({ open, products, onClose, onReveal }: FerrobotPan
             disabled={thinking}
             onReveal={onReveal}
             onSend={send}
+            revealLabel={revealLabel}
           />
         ))}
 
@@ -202,9 +214,10 @@ type TurnProps = {
   disabled: boolean;
   onReveal: (productId: string, variantId: string) => void;
   onSend: (text: string) => void;
+  revealLabel: string;
 };
 
-function Turn({ turn, lookup, disabled, onReveal, onSend }: TurnProps) {
+function Turn({ turn, lookup, disabled, onReveal, onSend, revealLabel }: TurnProps) {
   if (turn.role === 'user') {
     return (
       <li className={s.turn} data-role="user">
@@ -223,6 +236,7 @@ function Turn({ turn, lookup, disabled, onReveal, onSend }: TurnProps) {
         disabled={disabled}
         onReveal={onReveal}
         onSend={onSend}
+        revealLabel={revealLabel}
       />
     </li>
   );
@@ -234,9 +248,10 @@ type ReplyProps = {
   disabled: boolean;
   onReveal: (productId: string, variantId: string) => void;
   onSend: (text: string) => void;
+  revealLabel: string;
 };
 
-function Reply({ reply, lookup, disabled, onReveal, onSend }: ReplyProps) {
+function Reply({ reply, lookup, disabled, onReveal, onSend, revealLabel }: ReplyProps) {
   return (
     <div className={s.reply}>
       <p className={s.lead}>{reply.lead}</p>
@@ -245,7 +260,12 @@ function Reply({ reply, lookup, disabled, onReveal, onSend }: ReplyProps) {
         <ul className={s.cards} aria-label="Variantes encontradas">
           {reply.cards.map((card) => (
             <li key={`${card.productId}:${card.variantId}`}>
-              <VariantCard card={card} lookup={lookup} onReveal={onReveal} />
+              <VariantCard
+                card={card}
+                lookup={lookup}
+                onReveal={onReveal}
+                revealLabel={revealLabel}
+              />
             </li>
           ))}
         </ul>
@@ -297,10 +317,12 @@ function VariantCard({
   card,
   lookup,
   onReveal,
+  revealLabel,
 }: {
   card: FerrobotCard;
   lookup: VariantLookup;
   onReveal: (productId: string, variantId: string) => void;
+  revealLabel: string;
 }) {
   const entry = lookup.get(card.variantId);
   if (!entry) return null;
@@ -327,7 +349,7 @@ function VariantCard({
         <span className={s.cardStock} data-state={state}>
           {stock}
         </span>
-        <span className={s.cardGo}>Ver en el catálogo</span>
+        <span className={s.cardGo}>{revealLabel}</span>
       </span>
     </button>
   );

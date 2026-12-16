@@ -1,6 +1,6 @@
 import { receiptNumber } from '../lib/format';
 import type { Product } from '../data/catalog';
-import type { BackupRecord, Movement, StoreState, Supplier } from './types';
+import type { BackupRecord, Movement, StaffMember, StoreState, Supplier } from './types';
 
 export type StoreAction =
   | { type: 'ticket/add'; variantId: string }
@@ -13,6 +13,9 @@ export type StoreAction =
   | { type: 'product/save'; product: Product; user: string }
   | { type: 'product/archive'; productId: string; user: string }
   | { type: 'supplier/save'; supplier: Supplier }
+  | { type: 'staff/save'; member: StaffMember }
+  | { type: 'staff/setActive'; memberId: string; active: boolean }
+  | { type: 'staff/resetPassword'; memberId: string }
   | { type: 'backup/add'; backup: BackupRecord }
   | {
       type: 'backup/restore';
@@ -253,6 +256,34 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
           : [...state.suppliers, action.supplier],
       };
     }
+
+    case 'staff/save': {
+      const exists = state.staff.some((member) => member.id === action.member.id);
+      return {
+        ...state,
+        staff: exists
+          ? state.staff.map((member) =>
+              member.id === action.member.id ? action.member : member,
+            )
+          : [...state.staff, action.member],
+      };
+    }
+
+    case 'staff/setActive':
+      return {
+        ...state,
+        staff: state.staff.map((member) =>
+          member.id === action.memberId ? { ...member, active: action.active } : member,
+        ),
+      };
+
+    case 'staff/resetPassword':
+      return {
+        ...state,
+        staff: state.staff.map((member) =>
+          member.id === action.memberId ? { ...member, password: 'demo' } : member,
+        ),
+      };
 
     case 'backup/add':
       return { ...state, backups: [action.backup, ...state.backups].slice(0, 20) };

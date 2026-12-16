@@ -12,6 +12,11 @@ export type SessionUser = {
   initials: string;
 };
 
+/** Empleado de la demo: los datos de sesión más el estado de alta/baja. */
+export type StaffMember = SessionUser & {
+  active: boolean;
+};
+
 export type TicketLine = {
   variantId: string;
   qty: number;
@@ -60,6 +65,7 @@ export type StoreState = {
   movements: Movement[];
   suppliers: Supplier[];
   backups: BackupRecord[];
+  staff: StaffMember[];
   /** Nota de venta en curso: sobrevive a la navegación entre módulos. */
   ticket: TicketLine[];
   payment: PaymentMethod;

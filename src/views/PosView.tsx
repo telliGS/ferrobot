@@ -7,18 +7,23 @@ import {
   type KeyboardEvent,
 } from 'react';
 import s from './PosView.module.css';
+import type { PosReveal } from '../app/chrome';
 import { AppShell } from '../components/AppShell';
 import { FerrobotPanel } from '../components/FerrobotPanel';
 import { ReceiptSheet } from '../components/ReceiptSheet';
+import { ShiftDialog } from '../components/ShiftDialog';
 import { categories, type Product, type Variant } from '../data/catalog';
 import { paymentMethods } from '../data/sale';
 import { signalBug } from '../lib/bug';
 import { count, money, receiptNumber } from '../lib/format';
 import { searchProducts, stockState, type Hit } from '../lib/search';
+import { salesWithin, totalsOf } from '../store/selectors';
 import { useStore } from '../store/useStore';
 
 type PosViewProps = {
   seller: string;
+  /** Variante elegida en Ferrobot desde otro módulo: abre el catálogo ya señalándola. */
+  initialReveal?: PosReveal | null;
   assistantOpen: boolean;
   onAssistantToggle: () => void;
   onAssistantClose: () => void;
@@ -29,6 +34,7 @@ const categoryName = (id: string) =>
 
 export function PosView({
   seller,
+  initialReveal = null,
   assistantOpen,
   onAssistantToggle,
   onAssistantClose,
@@ -36,10 +42,15 @@ export function PosView({
   const { state, dispatch } = useStore();
   const { products, ticket, payment, nextSequence, lastSale } = state;
 
-  const [query, setQuery] = useState('');
-  const [listFocused, setListFocused] = useState(false);
+  const [query, setQuery] = useState(initialReveal?.productCode ?? '');
+  const [listFocused, setListFocused] = useState(Boolean(initialReveal));
   const [activeIndex, setActiveIndex] = useState(0);
-  const [variantByProduct, setVariantByProduct] = useState<Record<string, string>>({});
+  const [variantByProduct, setVariantByProduct] = useState<Record<string, string>>(() =>
+    initialReveal
+      ? { [initialReveal.productId]: initialReveal.variantId }
+      : {},
+  );
+  const [shiftOpen, setShiftOpen] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Array<HTMLLIElement | null>>([]);
@@ -68,6 +79,12 @@ export function PosView({
 
   const total = ticket.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
   const itemCount = ticket.reduce((sum, line) => sum + line.qty, 0);
+  /* El turno se muestra siempre en la cabecera de la nota: control de caja a
+     la vista, sin esconderlo detrás de un botón chico. */
+  const shiftSales = salesWithin(state.sales, 1, new Date()).filter(
+    (sale) => sale.seller === seller,
+  );
+  const shiftTotals = totalsOf(shiftSales);
 
   /* La fila activa se mantiene a la vista al recorrer con ↓/↑. Sin esto, con
      una lista más larga que el catálogo, se puede seleccionar una fila que no
@@ -91,6 +108,12 @@ export function PosView({
   useEffect(() => {
     if (assistantOpen) signalBug('talk', undefined, 1400);
   }, [assistantOpen]);
+
+  /* Al llegar desde una tarjeta de Ferrobot, el foco vuelve al buscador para
+     que Enter agregue la variante sin tocar el mouse. */
+  useEffect(() => {
+    if (initialReveal) inputRef.current?.focus();
+  }, [initialReveal]);
 
   const addVariant = useCallback(
     (variant: Variant) => {
@@ -395,6 +418,30 @@ export function PosView({
             <span className={s.ticketNumber}>{receiptNumber(nextSequence)}</span>
           </header>
 
+          <button
+            type="button"
+            className={s.shiftBar}
+            data-has-sales={shiftTotals.tickets > 0}
+            aria-haspopup="dialog"
+            title="Ventas de hoy registradas a tu nombre"
+            onClick={() => {
+              setShiftOpen(true);
+              signalBug('curious', undefined, 900);
+            }}
+          >
+            <span className={s.shiftText}>
+              <span className={s.shiftLabel}>Mi turno · hoy</span>
+              <span className={s.shiftData}>
+                {shiftTotals.tickets > 0
+                  ? `${count(shiftTotals.tickets)} ${
+                      shiftTotals.tickets === 1 ? 'venta' : 'ventas'
+                    } · ${money(shiftTotals.revenue)}`
+                  : 'Sin ventas todavía'}
+              </span>
+            </span>
+            <span className={s.shiftAction}>Ver detalle</span>
+          </button>
+
           {ticket.length === 0 ? (
             <div className={s.empty}>
               <p className={s.emptyTitle}>Sin artículos</p>
@@ -521,6 +568,17 @@ export function PosView({
             signalBug('happy', '¡Cobrado!', 2600);
             setQuery('');
             setActiveIndex(0);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
+
+      {shiftOpen && (
+        <ShiftDialog
+          seller={seller}
+          sales={shiftSales}
+          onClose={() => {
+            setShiftOpen(false);
             inputRef.current?.focus();
           }}
         />

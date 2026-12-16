@@ -14,6 +14,7 @@ import type { Supplier } from '../store/types';
 
 type InventoryViewProps = {
   initialQuery?: string;
+  initialNewProduct?: boolean;
 };
 
 type Tab = 'productos' | 'proveedores';
@@ -71,7 +72,10 @@ function stateOf(product: Product) {
   return { out, low };
 }
 
-export function InventoryView({ initialQuery = '' }: InventoryViewProps) {
+export function InventoryView({
+  initialQuery = '',
+  initialNewProduct = false,
+}: InventoryViewProps) {
   const { state, dispatch } = useStore();
   const chrome = useChrome();
 
@@ -79,7 +83,9 @@ export function InventoryView({ initialQuery = '' }: InventoryViewProps) {
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState('todas');
   const [status, setStatus] = useState<StatusFilter>('todos');
-  const [editor, setEditor] = useState<{ product: Product | null } | null>(null);
+  const [editor, setEditor] = useState<{ product: Product | null } | null>(() =>
+    initialNewProduct ? { product: null } : null,
+  );
   const [supplierEditor, setSupplierEditor] = useState<Supplier | null>(null);
   const [notice, setNotice] = useState('');
 

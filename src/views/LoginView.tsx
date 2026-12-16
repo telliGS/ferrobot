@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import s from './LoginView.module.css';
 import { BrandMark } from '../components/BrandMark';
 import { FerroBug } from '../components/FerroBug';
-import { demoUsers, shop } from '../data/shop';
+import { shop } from '../data/shop';
 import { signalBug } from '../lib/bug';
+import { useStore } from '../store/useStore';
 import type { SessionUser } from '../store/types';
 
 type LoginViewProps = {
@@ -11,8 +12,8 @@ type LoginViewProps = {
 };
 
 const roleCopy: Record<SessionUser['role'], string> = {
-  administrador: 'Inventario, reportes, backups y alertas',
-  vendedor: 'Punto de venta, nota y ayuda',
+  administrador: 'Tablero, inventario, empleados y reportes',
+  vendedor: 'Punto de venta, mi turno y ayuda',
 };
 
 const modules = [
@@ -24,6 +25,8 @@ const modules = [
 ];
 
 export function LoginView({ onLogin }: LoginViewProps) {
+  const { state } = useStore();
+  const activeStaff = state.staff.filter((member) => member.active);
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -48,12 +51,17 @@ export function LoginView({ onLogin }: LoginViewProps) {
     event.preventDefault();
     if (pending) return;
 
-    const user = demoUsers.find(
+    const user = state.staff.find(
       (candidate) => candidate.username === username.trim().toLowerCase(),
     );
 
     if (!user) {
       setError('No existe ese usuario en la demo.');
+      signalBug('alert', undefined, 1800);
+      return;
+    }
+    if (!user.active) {
+      setError('Ese usuario está dado de baja. Pedí a administración que lo reactive.');
       signalBug('alert', undefined, 1800);
       return;
     }
@@ -125,7 +133,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
           </header>
 
           <div className={s.quick}>
-            {demoUsers.map((user) => (
+            {activeStaff.map((user) => (
               <button
                 key={user.id}
                 type="button"

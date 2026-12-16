@@ -505,6 +505,100 @@
   font-family: var(--font-measure);
   font-size: var(--text-xs);
   color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+/* --- Mi turno ---------------------------------------------------------
+   Franja viva bajo la cabecera: el vendedor ve su caja del día de paso.
+   El detalle (desglose y comprobantes) se abre en un diálogo. */
+
+.shiftBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-sunken);
+  box-shadow: inset 3px 0 0 var(--steel);
+  text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.shiftBar[data-has-sales='true'] {
+  box-shadow: inset 3px 0 0 var(--live);
+}
+
+.shiftBar:hover {
+  background: var(--paper);
+}
+
+.shiftBar:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: -2px;
+}
+
+.shiftText {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  min-width: 0;
+}
+
+.shiftLabel {
+  flex-shrink: 0;
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.shiftData {
+  font-family: var(--font-measure);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.shiftBar[data-has-sales='false'] .shiftData {
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+.shiftAction {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.shiftBar:hover .shiftAction {
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 .empty {

@@ -51,6 +51,13 @@ const sections: Section[] = [
     roles: ['administrador'],
   },
   {
+    route: 'staff',
+    short: 'EMP',
+    label: 'Empleados',
+    hint: 'F9',
+    roles: ['administrador'],
+  },
+  {
     route: 'help',
     short: 'AYU',
     label: 'Ayuda',
@@ -129,7 +136,7 @@ export function AppShell({ section, guide, children }: AppShellProps) {
             className={s.railItem}
             data-open={chrome.assistantOpen}
             aria-expanded={chrome.assistantOpen}
-            aria-controls={chrome.route === 'pos' ? 'ferrobot' : undefined}
+            aria-controls={chrome.assistantOpen ? 'ferrobot' : undefined}
             aria-keyshortcuts="F5"
             onClick={chrome.toggleAssistant}
             title="Ferrobot · F5"

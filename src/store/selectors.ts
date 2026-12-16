@@ -88,6 +88,16 @@ export function salesWithin(sales: Sale[], days: number, now = new Date()): Sale
   });
 }
 
+/** Ventas desde el inicio del mes calendario de `now` hasta ahora. */
+export function salesThisMonth(sales: Sale[], now = new Date()): Sale[] {
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  return sales.filter((sale) => {
+    const at = new Date(sale.at);
+    return !Number.isNaN(at.getTime()) && at >= start && at <= now;
+  });
+}
+
 export type SalesTotals = {
   revenue: number;
   tickets: number;

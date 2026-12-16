@@ -1,0 +1,75 @@
+/* Nonio — empleados
+   El padrón se lee como una planilla de taller: nombre, rol y estado en columnas. */
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid var(--line-strong);
+  background: var(--paper-sunken);
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.name {
+  display: block;
+  font-weight: 600;
+  line-height: var(--leading-snug);
+}
+
+.selfMark {
+  margin-left: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.rowAction {
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+  white-space: nowrap;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.rowAction:hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.rowAction:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rowDanger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.footNote {
+  margin-top: var(--space-4);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--ink-faint);
+}

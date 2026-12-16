@@ -1,7 +1,20 @@
 import { createContext, useContext } from 'react';
 import type { SessionUser } from '../store/types';
 
-export type Route = 'pos' | 'dashboard' | 'inventory' | 'reports' | 'backups' | 'help';
+export type Route =
+  | 'pos'
+  | 'dashboard'
+  | 'inventory'
+  | 'reports'
+  | 'backups'
+  | 'staff'
+  | 'help';
+
+export type PosReveal = {
+  productId: string;
+  variantId: string;
+  productCode: string;
+};
 
 export type ChromeValue = {
   route: Route;
@@ -13,6 +26,8 @@ export type ChromeValue = {
   closeAssistant: () => void;
   /** Abre Inventario con una búsqueda puesta, desde una alerta del tablero. */
   openInventoryFor: (query: string) => void;
+  /** Abre Inventario con el alta de producto ya iniciada, desde el Tablero. */
+  openNewProduct: () => void;
 };
 
 export const ChromeContext = createContext<ChromeValue | null>(null);

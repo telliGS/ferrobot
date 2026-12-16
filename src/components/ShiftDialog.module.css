@@ -1,0 +1,138 @@
+/* Nonio — mi turno
+   Resumen de caja del vendedor: cifras, reparto por pago y comprobantes. */
+
+.dialog {
+  width: min(100%, 680px);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.summaryItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.summaryItem dt {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.summaryItem dd {
+  font-family: var(--font-measure);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.summaryItem .total {
+  color: var(--live);
+}
+
+.breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+}
+
+.breakdownRow {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.breakdownLabel {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.breakdownTrack {
+  height: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper-sunken);
+}
+
+.breakdownFill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.breakdownValue {
+  font-family: var(--font-measure);
+  font-size: var(--text-xs);
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.breakdownCount {
+  margin-left: var(--space-2);
+  color: var(--ink-faint);
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+}
+
+.empty {
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--line-strong);
+  text-align: center;
+}
+
+.emptyTitle {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.emptyText {
+  max-width: 46ch;
+  margin: var(--space-1) auto 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  color: var(--ink-soft);
+}
+
+.foot {
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.footNote {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+@media (max-width: 640px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .breakdownRow {
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+
+  .foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .footNote {
+    text-align: center;
+  }
+}
