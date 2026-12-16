@@ -4,8 +4,12 @@ import { AppShell } from '../components/AppShell';
 import { useChrome } from '../app/chrome';
 import { buildActivity, type ActivityKind } from '../data/activity';
 import { paymentMethods } from '../data/sale';
+import { buildBackup, serializeBackup } from '../lib/backup';
+import { signalBug } from '../lib/bug';
+import { downloadCsv } from '../lib/csv';
 import { count, dateTime, money, shortDate, time } from '../lib/format';
 import { useStore } from '../store/useStore';
+import type { BackupRecord } from '../store/types';
 import {
   alertsOf,
   inventoryTotals,
@@ -31,8 +35,29 @@ function activityTime(at: string, now: Date): string {
   return `${day}/${month}`;
 }
 
+function saleStamp(at: string, now: Date): string {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toDateString() === now.toDateString()
+    ? time(date)
+    : `${shortDate(date).replace(/ de /g, ' ')} · ${time(date)}`;
+}
+
+function downloadJson(filename: string, text: string) {
+  const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export function DashboardView() {
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
   const chrome = useChrome();
   const now = new Date();
 
@@ -43,6 +68,10 @@ export function DashboardView() {
   const monthName = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(
     now,
   );
+
+  const paymentName = (id: string) =>
+    paymentMethods.find((method) => method.id === id)?.label ?? id;
+
   const monthPayments = paymentMethods.map((method) => {
     const sales = monthSales.filter((sale) => sale.payment === method.id);
     return {
@@ -51,17 +80,26 @@ export function DashboardView() {
       total: sales.reduce((sum, sale) => sum + sale.total, 0),
     };
   });
-  const monthPayMax = Math.max(...monthPayments.map((method) => method.total), 1);
+
+  const sellerMap = new Map<string, { count: number; total: number }>();
+  for (const sale of monthSales) {
+    const current = sellerMap.get(sale.seller) ?? { count: 0, total: 0 };
+    current.count += 1;
+    current.total += sale.total;
+    sellerMap.set(sale.seller, current);
+  }
+  const sellers = [...sellerMap.entries()]
+    .map(([seller, data]) => ({ seller, ...data }))
+    .sort((left, right) => right.total - left.total);
 
   const alerts = alertsOf(state.products);
   const out = alerts.filter((alert) => alert.state === 'out').length;
   const inventory = inventoryTotals(state.products);
   const days = salesByDay(state.sales, 7, now);
   const maxDay = Math.max(...days.map((day) => day.total), 1);
-  const recent = state.sales.slice(0, 5);
+  const recent = state.sales.slice(0, 6);
   const lastBackup = state.backups[0];
-
-  const activity = buildActivity(state).slice(0, 8);
+  const activity = buildActivity(state).slice(0, 6);
 
   const variantIndex = new Map<string, { product: string; variant: string }>();
   for (const product of state.products) {
@@ -78,6 +116,47 @@ export function DashboardView() {
     .sort((left, right) => right.at.localeCompare(left.at))
     .slice(0, 6);
 
+  function exportMonthCsv() {
+    const rows: (string | number)[][] = [
+      ['Ferretería — Ventas del mes', monthName],
+      ['Comprobante', 'Fecha', 'Vendedor', 'Forma de pago', 'Artículos', 'Total'],
+      ...monthSales.map((sale) => [
+        sale.number,
+        dateTime(new Date(sale.at)),
+        sale.seller,
+        paymentName(sale.payment),
+        sale.lines.reduce((sum, line) => sum + line.qty, 0),
+        sale.total,
+      ]),
+      ['', '', '', '', month.items, month.revenue],
+    ];
+    downloadCsv(`ferrobot-ventas-${now.toISOString().slice(0, 10)}.csv`, rows);
+    signalBug('happy', 'CSV listo', 1800);
+  }
+
+  function createBackup() {
+    const at = new Date();
+    const text = serializeBackup(buildBackup(state, at));
+    const sizeKb = Math.max(1, Math.round(new Blob([text]).size / 1024));
+    const stamp = `${at.toISOString().slice(0, 10)}-${at
+      .toTimeString()
+      .slice(0, 5)
+      .replace(':', '')}`;
+
+    downloadJson(`ferrobot-backup-${stamp}.json`, text);
+
+    const record: BackupRecord = {
+      id: `b-${Date.now()}`,
+      at: at.toISOString(),
+      sizeKb,
+      kind: 'manual',
+      status: 'ok',
+      note: 'Copia manual desde el panel · catálogo, ventas, movimientos y proveedores',
+    };
+    dispatch({ type: 'backup/add', backup: record });
+    signalBug('happy', 'Copia lista', 1800);
+  }
+
   const guide = (
     <>
       <strong>{count(today.tickets)}</strong> ventas hoy ·{' '}
@@ -91,145 +170,128 @@ export function DashboardView() {
         <div className={p.inner}>
           <header className={p.head}>
             <div className={p.headText}>
-              <p className={p.kicker}>Resumen de administración · {shortDate(now)}</p>
-              <h1 className={p.title}>Tablero ADMIN</h1>
+              <p className={p.kicker}>Resumen financiero y operativo · {shortDate(now)}</p>
+              <h1 className={p.title}>Panel administrador</h1>
               <p className={p.lead}>
-                Caja del mes, respaldo, actividad reciente y lo que falta reponer. Los
-                números salen de las ventas, el stock y las copias cargadas en la demo.
+                Caja, stock y trazabilidad del mostrador. Los números salen de las ventas,
+                el inventario y las copias cargadas en la demo.
               </p>
-            </div>
-            <div className={p.actions}>
-              <button type="button" className={p.ghost} onClick={chrome.openNewProduct}>
-                Subir producto
-              </button>
-              <button type="button" className={p.ghost} onClick={chrome.toggleAssistant}>
-                Preguntar a Ferrobot
-              </button>
-              <button type="button" className={p.button} onClick={() => chrome.navigate('pos')}>
-                Abrir POS
-              </button>
             </div>
           </header>
 
-          <section
-            className={s.backupFlag}
-            data-state={lastBackup ? 'ok' : 'warn'}
-            aria-label="Estado de las copias de seguridad"
-          >
-            <div className={s.backupFlagText}>
-              <p className={s.backupFlagTitle}>Copias de seguridad · rollback</p>
-              <p className={s.backupFlagNote}>
-                {lastBackup
-                  ? `Última copia: ${dateTime(new Date(lastBackup.at))} · ${
-                      lastBackup.status === 'ok' ? 'completa' : 'parcial'
-                    }`
-                  : 'Todavía no hay ninguna copia registrada.'}
-              </p>
-            </div>
-            <span className={p.tag} data-state={lastBackup ? 'ok' : 'warn'}>
-              {lastBackup
-                ? `${count(state.backups.length)} ${state.backups.length === 1 ? 'copia' : 'copias'}`
-                : 'sin copias'}
-            </span>
-            <button
-              type="button"
-              className={p.ghost}
-              onClick={() => chrome.navigate('backups')}
-            >
-              {lastBackup ? 'Abrir Backups' : 'Crear copia'}
-            </button>
-          </section>
-
-          <section className={p.metricGrid} aria-label="Indicadores principales">
-            <article className={p.metric}>
-              <p className={p.metricLabel}>Ventas de hoy</p>
-              <p className={p.metricValue}>{money(today.revenue)}</p>
-              <p className={p.metricNote}>
-                {count(today.tickets)} {today.tickets === 1 ? 'comprobante' : 'comprobantes'}
+          <section className={s.kpiStrip} aria-label="Indicadores principales">
+            <article className={s.kpi}>
+              <p className={s.kpiLabel}>Ventas hoy</p>
+              <p className={s.kpiValue}>{money(today.revenue)}</p>
+              <p className={s.kpiNote}>
+                {count(today.tickets)}{' '}
+                {today.tickets === 1 ? 'remito confirmado' : 'remitos confirmados'}
               </p>
             </article>
 
-            <article className={p.metric}>
-              <p className={p.metricLabel}>Ticket promedio · 7 días</p>
-              <p className={p.metricValue}>{money(week.averageTicket)}</p>
-              <p className={p.metricNote}>
-                {count(week.items)} artículos · {count(week.tickets)} ventas
+            <article className={s.kpi}>
+              <p className={s.kpiLabel}>Recaudación mes</p>
+              <p className={s.kpiValue}>{money(month.revenue)}</p>
+              <p className={s.kpiNote}>
+                {count(month.tickets)} comprobantes · ticket {money(month.averageTicket)}
               </p>
             </article>
 
-            <article className={p.metric}>
-              <p className={p.metricLabel}>Alertas de stock</p>
-              <p className={p.metricValue} data-state={out > 0 ? 'danger' : 'warn'}>
+            <article className={s.kpi}>
+              <p className={s.kpiLabel}>Inventario valorado</p>
+              <p className={s.kpiValue}>{money(inventory.retailValue)}</p>
+              <p className={s.kpiNote}>
+                {count(inventory.units)} unidades · valor a precio de venta (D-11)
+              </p>
+            </article>
+
+            <article className={s.kpi}>
+              <p className={s.kpiLabel}>Alertas de stock</p>
+              <p className={s.kpiValue} data-state={out > 0 ? 'danger' : 'warn'}>
                 {count(alerts.length)}
               </p>
-              <p className={p.metricNote}>
-                {count(out)} sin stock · {count(alerts.length - out)} bajo mínimo
-              </p>
-            </article>
-
-            <article className={p.metric}>
-              <p className={p.metricLabel}>Inventario valorizado</p>
-              <p className={p.metricValue}>{money(inventory.retailValue)}</p>
-              <p className={p.metricNote}>
-                {count(inventory.units)} unidades · precio de venta (D-11)
+              <p className={s.kpiAlerts}>
+                <span>{count(alerts.length - out)} bajo mínimo</span>
+                <span data-state={out > 0 ? 'danger' : undefined}>{count(out)} sin stock</span>
               </p>
             </article>
           </section>
 
-          <div className={`${p.twoCol} ${s.adminCols}`}>
-            <section className={p.panel} aria-labelledby="balance-title">
+          <div className={s.board}>
+            <section className={`${p.panel} ${s.boardPanel}`} aria-labelledby="cash-title">
               <div className={p.panelHead}>
-                <h2 className={p.panelTitle} id="balance-title">
-                  Balance financiero mensual
+                <h2 className={`${p.panelTitle} ${s.panelTitle}`} id="cash-title">
+                  Arqueo y medios de pago
                 </h2>
-                <span className={p.panelMeta}>{monthName}</span>
+                <span className={p.panelMeta}>Cierre parcial · {monthName}</span>
               </div>
 
-              <div className={p.panelBody}>
-                <dl className={s.balanceGrid}>
-                  <div className={s.balanceItem}>
-                    <dt>Ingresos del mes</dt>
-                    <dd className={s.balanceStrong}>{money(month.revenue)}</dd>
-                  </div>
-                  <div className={s.balanceItem}>
-                    <dt>Comprobantes</dt>
-                    <dd>{count(month.tickets)}</dd>
-                  </div>
-                  <div className={s.balanceItem}>
-                    <dt>Ticket promedio</dt>
-                    <dd>{money(month.averageTicket)}</dd>
-                  </div>
-                  <div className={s.balanceItem}>
-                    <dt>Artículos vendidos</dt>
-                    <dd>{count(month.items)}</dd>
-                  </div>
-                </dl>
+              <div className={s.tableWrap}>
+                <table className={s.dataTable} aria-label="Arqueo por medio de pago">
+                  <thead>
+                    <tr>
+                      <th scope="col">Medio</th>
+                      <th scope="col" className={s.num}>
+                        Comprobantes
+                      </th>
+                      <th scope="col" className={s.num}>
+                        Total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monthPayments.map((method) => (
+                      <tr key={method.id}>
+                        <td>{method.label}</td>
+                        <td className={s.num}>{count(method.count)}</td>
+                        <td className={`${s.num} ${s.moneyCell}`}>{money(method.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-                <div className={s.breakdown} aria-label="Reparto por forma de pago">
-                  {monthPayments.map((method) => (
-                    <div key={method.id} className={s.breakdownRow}>
-                      <span className={s.breakdownLabel}>{method.label}</span>
-                      <span className={s.breakdownTrack} aria-hidden="true">
-                        <span
-                          className={s.breakdownFill}
-                          style={{ width: `${(method.total / monthPayMax) * 100}%` }}
-                        />
-                      </span>
-                      <span className={s.breakdownValue}>
-                        {money(method.total)}
-                        <span className={s.breakdownCount}>
-                          {count(method.count)} comp.
-                        </span>
-                      </span>
-                    </div>
-                  ))}
+              <div className={s.subhead}>
+                <span className={s.subheadTitle}>Ventas por vendedor</span>
+                <span className={s.subheadMeta}>{count(month.tickets)} remitos</span>
+              </div>
+
+              {sellers.length === 0 ? (
+                <div className={p.empty}>
+                  <p className={p.emptyTitle}>Sin ventas este mes</p>
+                  <p className={p.emptyText}>Cuando se cobre una venta aparece acá.</p>
                 </div>
+              ) : (
+                <div className={s.tableWrap}>
+                  <table className={s.dataTable} aria-label="Ventas por vendedor">
+                    <thead>
+                      <tr>
+                        <th scope="col">Vendedor</th>
+                        <th scope="col" className={s.num}>
+                          Ventas
+                        </th>
+                        <th scope="col" className={s.num}>
+                          Total
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sellers.map((seller) => (
+                        <tr key={seller.seller}>
+                          <td>{seller.seller}</td>
+                          <td className={s.num}>{count(seller.count)}</td>
+                          <td className={`${s.num} ${s.moneyCell}`}>{money(seller.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
-                <p className={`${s.panelNote} ${s.panelNoteInset}`}>
-                  Ventas del mes en curso. Sin costo ni margen: D-11 sigue abierto y el
-                  catálogo de la demo no guarda costo.
-                </p>
-              </div>
+              <p className={s.panelNote}>
+                Cierre del mes en curso. El turno diario se consulta desde “Mi turno” en
+                el POS; costo y margen siguen abiertos en D-11.
+              </p>
 
               <div className={s.panelFoot}>
                 <button
@@ -242,26 +304,212 @@ export function DashboardView() {
               </div>
             </section>
 
-            <section className={p.panel} aria-labelledby="logs-title">
+            <section className={`${p.panel} ${s.boardPanel}`} aria-labelledby="alerts-title">
               <div className={p.panelHead}>
-                <h2 className={p.panelTitle} id="logs-title">
-                  Logs de actividad
+                <h2 className={`${p.panelTitle} ${s.panelTitle}`} id="alerts-title">
+                  Alertas de reposición
                 </h2>
-                <span className={p.panelMeta}>sesión · ventas · stock · respaldo</span>
+                <span className={p.panelMeta}>Requiere orden de compra</span>
               </div>
 
-              <ul className={s.logList}>
+              {alerts.length === 0 ? (
+                <div className={p.empty}>
+                  <p className={p.emptyTitle}>Sin alertas</p>
+                  <p className={p.emptyText}>Todo el stock está por encima del mínimo.</p>
+                </div>
+              ) : (
+                <div className={s.tableWrap}>
+                  <table className={s.dataTable} aria-label="Alertas de reposición">
+                    <thead>
+                      <tr>
+                        <th scope="col">Producto</th>
+                        <th scope="col" className={s.num}>
+                          Stock
+                        </th>
+                        <th scope="col">Marca</th>
+                        <th scope="col" className={s.actionCol}>
+                          Acción
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {alerts.slice(0, 5).map((alert) => (
+                        <tr key={alert.variant.id}>
+                          <td>
+                            <span className={s.productName}>{alert.product.name}</span>
+                            <span className={s.productMeta}>
+                              {alert.product.code} · {alert.variant.label}
+                            </span>
+                          </td>
+                          <td className={`${s.num} ${s.stockCell}`} data-state={alert.state}>
+                            <strong>{count(alert.variant.stock)}</strong>
+                            <span> / min {count(alert.variant.minStock)}</span>
+                          </td>
+                          <td className={s.mutedCell}>{alert.product.brand}</td>
+                          <td className={s.actionCol}>
+                            <button
+                              type="button"
+                              className={s.rowAction}
+                              onClick={() => chrome.openInventoryFor(alert.product.code)}
+                              aria-label={`Atender ${alert.product.name} ${alert.variant.label} en inventario`}
+                            >
+                              Atender
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {alerts.length > 5 && (
+                <div className={s.panelFoot}>
+                  <button
+                    type="button"
+                    className={p.ghost}
+                    onClick={() => chrome.navigate('inventory')}
+                  >
+                    Ver las {count(alerts.length)} alertas en Inventario
+                  </button>
+                </div>
+              )}
+            </section>
+
+            <section className={`${p.panel} ${s.boardPanel}`} aria-labelledby="recent-title">
+              <div className={p.panelHead}>
+                <h2 className={`${p.panelTitle} ${s.panelTitle}`} id="recent-title">
+                  Últimas ventas · trazabilidad
+                </h2>
+                <span className={p.panelMeta}>{count(state.sales.length)} en el historial</span>
+              </div>
+
+              {recent.length === 0 ? (
+                <div className={p.empty}>
+                  <p className={p.emptyTitle}>Sin ventas</p>
+                  <p className={p.emptyText}>El primer comprobante va a aparecer acá.</p>
+                </div>
+              ) : (
+                <div className={s.tableWrap}>
+                  <table className={s.dataTable} aria-label="Últimas ventas">
+                    <thead>
+                      <tr>
+                        <th scope="col">Remito</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Vendedor</th>
+                        <th scope="col">Pago</th>
+                        <th scope="col" className={s.num}>
+                          Total
+                        </th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" className={s.actionCol}>
+                          Acción
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recent.map((sale) => (
+                        <tr key={sale.number}>
+                          <td className={s.monoCell}>{sale.number}</td>
+                          <td className={s.mutedCell}>{saleStamp(sale.at, now)}</td>
+                          <td className={s.mutedCell}>{sale.seller}</td>
+                          <td>{paymentName(sale.payment)}</td>
+                          <td className={`${s.num} ${s.moneyCell}`}>{money(sale.total)}</td>
+                          <td>
+                            <span className={p.tag} data-state="ok">
+                              confirmada
+                            </span>
+                          </td>
+                          <td className={s.actionCol}>
+                            <button
+                              type="button"
+                              className={s.rowAction}
+                              onClick={() => chrome.navigate('reports')}
+                              aria-label={`Ver ${sale.number} en reportes`}
+                            >
+                              Ver
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section className={`${p.panel} ${s.boardPanel}`} aria-labelledby="actions-title">
+              <div className={p.panelHead}>
+                <h2 className={`${p.panelTitle} ${s.panelTitle}`} id="actions-title">
+                  Acciones de administración y logs
+                </h2>
+                <span className={p.panelMeta}>auditoría local</span>
+              </div>
+
+              <div className={s.actionBar}>
+                <button type="button" className={p.ghost} onClick={chrome.toggleAssistant}>
+                  Preguntar a Ferrobot
+                </button>
+                <button
+                  type="button"
+                  className={p.ghost}
+                  onClick={() => chrome.navigate('pos')}
+                >
+                  Abrir POS
+                </button>
+                <button type="button" className={p.ghost} onClick={chrome.openNewProduct}>
+                  + Nuevo producto
+                </button>
+                <button type="button" className={p.ghost} onClick={exportMonthCsv}>
+                  Exportar CSV
+                </button>
+                <button type="button" className={p.ghost} onClick={createBackup}>
+                  Crear backup
+                </button>
+                <button
+                  type="button"
+                  className={p.ghost}
+                  onClick={() => chrome.navigate('backups')}
+                  title="Elegir archivo en Backups"
+                >
+                  Restaurar backup
+                </button>
+              </div>
+
+              <div className={s.backupMini}>
+                <span>
+                  {lastBackup
+                    ? `Última copia: ${dateTime(new Date(lastBackup.at))} · ${
+                        lastBackup.status === 'ok' ? 'completa' : 'parcial'
+                      }`
+                    : 'Todavía no hay ninguna copia registrada.'}
+                </span>
+                <span className={p.tag} data-state={lastBackup ? 'ok' : 'warn'}>
+                  {lastBackup
+                    ? `${count(state.backups.length)} ${
+                        state.backups.length === 1 ? 'copia' : 'copias'
+                      }`
+                    : 'sin copias'}
+                </span>
+              </div>
+
+              <div className={s.subhead}>
+                <span className={s.subheadTitle}>Registro de auditoría</span>
+                <span className={s.subheadMeta}>sesión · ventas · stock · respaldo</span>
+              </div>
+
+              <ul className={s.auditList}>
                 {activity.map((entry) => {
                   const meta = activityLabel[entry.kind];
                   return (
-                    <li key={entry.id} className={s.logRow}>
-                      <span className={s.logTime}>{activityTime(entry.at, now)}</span>
-                      <span className={`${p.tag} ${s.logKind}`} data-state={meta.tone}>
-                        {meta.text}
+                    <li key={entry.id} className={s.auditRow}>
+                      <span className={s.auditTime}>{activityTime(entry.at, now)}</span>
+                      <span className={s.auditText}>
+                        <span className={s.auditActor}>{entry.actor}</span>
+                        <span>{entry.text}</span>
                       </span>
-                      <span className={s.logBody}>
-                        <span className={s.logActor}>{entry.actor}</span>
-                        <span className={s.logText}>{entry.text}</span>
+                      <span className={`${p.tag} ${s.auditKind}`} data-state={meta.tone}>
+                        {meta.text}
                       </span>
                     </li>
                   );
@@ -270,7 +518,7 @@ export function DashboardView() {
 
               <p className={s.panelNote}>
                 Ingresos de sesión simulados (D-03); ventas, ajustes y copias salen del
-                estado actual de la demo.
+                estado actual de la demo. “Restaurar backup” abre la pantalla de Backups.
               </p>
             </section>
           </div>
@@ -312,58 +560,52 @@ export function DashboardView() {
           </section>
 
           <div className={p.twoCol}>
-            <section className={p.panel} aria-labelledby="alerts-title">
+            <section className={p.panel} aria-labelledby="ingress-title">
               <div className={p.panelHead}>
-                <h2 className={p.panelTitle} id="alerts-title">
-                  Reposición pendiente
+                <h2 className={p.panelTitle} id="ingress-title">
+                  Nuevos ingresos a la base
                 </h2>
-                <span className={p.panelMeta}>{count(alerts.length)} variantes</span>
+                <span className={p.panelMeta}>últimas entradas de stock</span>
               </div>
 
-              {alerts.length === 0 ? (
+              {ingresses.length === 0 ? (
                 <div className={p.empty}>
-                  <p className={p.emptyTitle}>Sin alertas</p>
-                  <p className={p.emptyText}>Todo el stock está por encima del mínimo.</p>
+                  <p className={p.emptyTitle}>Sin ingresos registrados</p>
+                  <p className={p.emptyText}>
+                    Las entradas de mercadería y los ajustes positivos aparecen acá.
+                  </p>
                 </div>
               ) : (
-                <ul className={s.alertList}>
-                  {alerts.slice(0, 7).map((alert) => (
-                    <li key={alert.variant.id} className={s.alert}>
-                      <div className={s.alertText}>
-                        <span className={s.alertName}>{alert.product.name}</span>
-                        <span className={s.alertMeta}>
-                          <span className={p.mono}>{alert.variant.label}</span> ·{' '}
-                          {count(alert.variant.stock)} en stock · mínimo{' '}
-                          {count(alert.variant.minStock)}
-                        </span>
-                      </div>
-                      <span className={p.tag} data-state={alert.state === 'out' ? 'danger' : 'warn'}>
-                        {alert.state === 'out'
-                          ? 'sin stock'
-                          : `faltan ${count(alert.missing)}`}
-                      </span>
-                      <button
-                        type="button"
-                        className={s.alertGo}
-                        onClick={() => chrome.openInventoryFor(alert.product.code)}
-                        aria-label={`Ver ${alert.product.name} ${alert.variant.label} en inventario`}
-                      >
-                        Ver
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {alerts.length > 7 && (
-                <div className={s.panelFoot}>
-                  <button
-                    type="button"
-                    className={p.ghost}
-                    onClick={() => chrome.navigate('inventory')}
-                  >
-                    Ver las {count(alerts.length)} alertas en Inventario
-                  </button>
+                <div className={p.tableWrap}>
+                  <table className={p.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Producto</th>
+                        <th scope="col">Medida</th>
+                        <th scope="col" className={p.num}>
+                          Cantidad
+                        </th>
+                        <th scope="col">Motivo</th>
+                        <th scope="col">Registró</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ingresses.map((movement) => {
+                        const item = variantIndex.get(movement.variantId);
+                        return (
+                          <tr key={movement.id}>
+                            <td className={p.mono}>{dateTime(new Date(movement.at))}</td>
+                            <td>{item?.product ?? 'Variante eliminada'}</td>
+                            <td className={p.mono}>{item?.variant ?? '—'}</td>
+                            <td className={`${p.num} ${p.strong}`}>+{count(movement.qty)}</td>
+                            <td className={p.muted}>{movement.reason}</td>
+                            <td className={p.muted}>{movement.user}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </section>
@@ -407,101 +649,6 @@ export function DashboardView() {
               </p>
             </section>
           </div>
-
-          <section className={`${p.panel} ${p.section}`} aria-labelledby="ingress-title">
-            <div className={p.panelHead}>
-              <h2 className={p.panelTitle} id="ingress-title">
-                Nuevos ingresos a la base
-              </h2>
-              <span className={p.panelMeta}>últimas entradas de stock</span>
-            </div>
-
-            {ingresses.length === 0 ? (
-              <div className={p.empty}>
-                <p className={p.emptyTitle}>Sin ingresos registrados</p>
-                <p className={p.emptyText}>
-                  Las entradas de mercadería y los ajustes positivos aparecen acá.
-                </p>
-              </div>
-            ) : (
-              <div className={p.tableWrap}>
-                <table className={p.table}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Fecha</th>
-                      <th scope="col">Producto</th>
-                      <th scope="col">Medida</th>
-                      <th scope="col" className={p.num}>
-                        Cantidad
-                      </th>
-                      <th scope="col">Motivo</th>
-                      <th scope="col">Registró</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ingresses.map((movement) => {
-                      const item = variantIndex.get(movement.variantId);
-                      return (
-                        <tr key={movement.id}>
-                          <td className={p.mono}>{dateTime(new Date(movement.at))}</td>
-                          <td>{item?.product ?? 'Variante eliminada'}</td>
-                          <td className={p.mono}>{item?.variant ?? '—'}</td>
-                          <td className={`${p.num} ${p.strong}`}>+{count(movement.qty)}</td>
-                          <td className={p.muted}>{movement.reason}</td>
-                          <td className={p.muted}>{movement.user}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <section className={`${p.panel} ${p.section}`} aria-labelledby="recent-title">
-            <div className={p.panelHead}>
-              <h2 className={p.panelTitle} id="recent-title">
-                Últimas ventas
-              </h2>
-              <span className={p.panelMeta}>{count(state.sales.length)} en el historial</span>
-            </div>
-
-            <div className={p.tableWrap}>
-              <table className={p.table}>
-                <thead>
-                  <tr>
-                    <th scope="col">Comprobante</th>
-                    <th scope="col">Fecha</th>
-                    <th scope="col">Forma de pago</th>
-                    <th scope="col" className={p.num}>
-                      Artículos
-                    </th>
-                    <th scope="col">Vendedor</th>
-                    <th scope="col" className={p.num}>
-                      Total
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recent.map((sale) => (
-                    <tr key={sale.number}>
-                      <td className={p.mono}>{sale.number}</td>
-                      <td className={p.muted}>{dateTime(new Date(sale.at))}</td>
-                      <td>
-                        {paymentMethods.find((method) => method.id === sale.payment)?.label ??
-                          sale.payment}
-                      </td>
-                      <td className={p.num}>
-                        {count(sale.lines.reduce((sum, line) => sum + line.qty, 0))}
-                      </td>
-                      <td className={p.muted}>{sale.seller}</td>
-                      <td className={`${p.num} ${p.strong}`}>{money(sale.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
         </div>
       </div>
     </AppShell>

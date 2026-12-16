@@ -1,5 +1,336 @@
-/* Nonio — tablero
-   El gráfico es una regla graduada: barras finas, sin gradientes ni sombras. */
+/* Nonio — panel de administración
+   La primera pantalla funciona como una hoja de ruta: cuatro cifras arriba y
+   cuatro paneles de control en dos columnas. El gráfico sigue la lógica de una
+   regla graduada: barras finas, sin gradientes ni sombras. */
+
+/* --- Cifras principales ------------------------------------------------ */
+
+.kpiStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: var(--space-4);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border-right: 1px solid var(--line);
+}
+
+.kpi:last-child {
+  border-right: 0;
+}
+
+.kpiLabel {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.kpiValue {
+  overflow: hidden;
+  font-family: var(--font-measure);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.kpiValue[data-state='danger'] {
+  color: var(--danger);
+}
+
+.kpiValue[data-state='warn'] {
+  color: var(--warn);
+}
+
+.kpiNote {
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--ink-faint);
+}
+
+.kpiAlerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-family: var(--font-measure);
+  font-size: var(--text-xs);
+  color: var(--warn);
+}
+
+.kpiAlerts span[data-state='danger'] {
+  color: var(--danger);
+}
+
+/* --- Tablero en dos columnas ------------------------------------------ */
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.boardPanel {
+  min-width: 0;
+}
+
+.boardPanel .panelTitle {
+  font-family: var(--font-measure);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.dataTable {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.dataTable th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.dataTable td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  color: var(--ink);
+}
+
+.dataTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dataTable tbody tr:hover {
+  background: var(--paper);
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.moneyCell {
+  font-family: var(--font-measure);
+  font-weight: 600;
+}
+
+.monoCell {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.mutedCell {
+  color: var(--ink-soft);
+}
+
+.actionCol {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.productName {
+  display: block;
+  font-weight: 600;
+}
+
+.productMeta {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+
+.stockCell {
+  font-family: var(--font-measure);
+  color: var(--warn);
+}
+
+.stockCell strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.stockCell span {
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+
+.stockCell[data-state='out'] {
+  color: var(--danger);
+}
+
+.rowAction {
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.rowAction:hover {
+  border-color: var(--live);
+  color: var(--live);
+}
+
+.subhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.subheadTitle {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.subheadMeta {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.panelNote {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--ink-faint);
+}
+
+.panelFoot {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.panelFoot button {
+  width: 100%;
+}
+
+/* --- Acciones y auditoría ---------------------------------------------- */
+
+.actionBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.actionBar button {
+  height: 26px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-2xs);
+}
+
+.backupMini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+
+.backupMini > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.auditList {
+  display: flex;
+  flex-direction: column;
+}
+
+.auditRow {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.auditRow:last-child {
+  border-bottom: 0;
+}
+
+.auditTime {
+  font-family: var(--font-measure);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.auditText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--ink);
+}
+
+.auditActor {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.auditKind {
+  font-size: var(--text-2xs);
+}
+
+/* --- Gráfico de siete días -------------------------------------------- */
 
 .chartFigure {
   margin-top: var(--space-4);
@@ -82,259 +413,6 @@
   color: var(--ink-faint);
 }
 
-/* --- Flag de copias de seguridad -------------------------------------- */
-
-.backupFlag {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--line-strong);
-  background: var(--paper-raised);
-}
-
-.backupFlag[data-state='ok'] {
-  border-left-color: var(--ok);
-}
-
-.backupFlag[data-state='warn'] {
-  border-left-color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 6%, var(--paper-raised));
-}
-
-.backupFlagText {
-  flex: 1;
-  min-width: 180px;
-}
-
-.backupFlagTitle {
-  font-family: var(--font-measure);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.backupFlagNote {
-  font-size: var(--text-sm);
-  color: var(--ink);
-}
-
-/* --- Balance mensual -------------------------------------------------- */
-
-.adminCols {
-  align-items: start;
-}
-
-.balanceGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-
-.balanceItem {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.balanceItem dt {
-  font-family: var(--font-measure);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
-
-.balanceItem dd {
-  font-family: var(--font-measure);
-  font-size: var(--text-md);
-  color: var(--ink);
-}
-
-.balanceStrong {
-  font-weight: 600;
-}
-
-.breakdown {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4) 0 var(--space-3);
-}
-
-.breakdownRow {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.breakdownLabel {
-  font-size: var(--text-xs);
-  color: var(--ink-soft);
-}
-
-.breakdownTrack {
-  height: 8px;
-  border: 1px solid var(--line);
-  background: var(--paper-sunken);
-}
-
-.breakdownFill {
-  display: block;
-  height: 100%;
-  background: var(--ink);
-}
-
-.breakdownValue {
-  font-family: var(--font-measure);
-  font-size: var(--text-xs);
-  text-align: right;
-  white-space: nowrap;
-  color: var(--ink);
-}
-
-.breakdownCount {
-  margin-left: var(--space-2);
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--line-strong);
-  color: var(--ink-faint);
-}
-
-.panelNote {
-  padding: 0 var(--space-4) var(--space-4);
-  font-size: var(--text-xs);
-  line-height: var(--leading-body);
-  color: var(--ink-faint);
-}
-
-/* Dentro de .panelBody el padding ya lo pone el cuerpo del panel. */
-.panelNoteInset {
-  margin-top: var(--space-3);
-  padding: 0;
-}
-
-.panelFoot button {
-  width: 100%;
-}
-
-/* --- Logs de actividad ------------------------------------------------ */
-
-.logList {
-  display: flex;
-  flex-direction: column;
-}
-
-.logRow {
-  display: grid;
-  grid-template-columns: 58px auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-
-.logRow:last-child {
-  border-bottom: 0;
-}
-
-.logTime {
-  font-family: var(--font-measure);
-  font-size: var(--text-2xs);
-  color: var(--ink-faint);
-  white-space: nowrap;
-}
-
-.logBody {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.logActor {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-
-.logText {
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-/* --- Alertas ----------------------------------------------------------- */
-
-.alertList {
-  display: flex;
-  flex-direction: column;
-}
-
-.alert {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 46px;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-
-.alert:last-child {
-  border-bottom: 0;
-}
-
-.alertText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.alertName {
-  overflow: hidden;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.alertMeta {
-  font-size: var(--text-xs);
-  color: var(--ink-soft);
-}
-
-.alertGo {
-  height: 28px;
-  border: 1px solid var(--line-strong);
-  font-size: var(--text-xs);
-  color: var(--ink);
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-
-.alertGo:hover {
-  border-color: var(--live);
-  color: var(--live);
-}
-
-.panelFoot {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--line);
-  background: var(--paper);
-}
-
-.panelFoot .ghost {
-  width: 100%;
-}
-
 /* --- Salud del inventario --------------------------------------------- */
 
 .stockRows {
@@ -378,26 +456,58 @@
   color: var(--ink-faint);
 }
 
-@media (max-width: 760px) {
-  .balanceGrid {
+/* --- Adaptación -------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .kpiStrip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .logRow {
-    grid-template-columns: 52px minmax(0, 1fr);
+  .kpi:nth-child(2) {
+    border-right: 0;
   }
 
-  .logKind {
+  .kpi:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .kpiStrip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kpi,
+  .kpi:nth-child(2) {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .kpi:last-child {
+    border-bottom: 0;
+  }
+
+  .kpiValue {
+    font-size: var(--text-xl);
+  }
+
+  .auditRow {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .auditKind {
     grid-column: 2;
     justify-self: start;
   }
 
-  .alert {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .alertGo {
-    display: none;
+  .dataTable th,
+  .dataTable td {
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
   }
 
   .chart {
