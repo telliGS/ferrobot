@@ -1,17 +1,15 @@
-# Ferretería POS — prototipo de interfaz
+# Ferretería POS — Frontend (`ferrobot`)
 
-Punto de venta para una ferretería de barrio, con un asistente de mostrador
-(**Ferrobot**) que responde sobre el catálogo local. Este repositorio contiene
-**solo el frontend**: no hay backend, base de datos ni autenticación todavía.
+SPA web del sistema de gestión de inventario, Punto de Venta (POS) interno y asistente de mostrador (**Ferrobot IA**), construida bajo la dirección visual **Nonio** (`DESIGN.md`) y conectada íntegramente a la API `ferrobot-back` (Node.js + Express + MySQL 9 + Groq/Ollama).
 
-- Materia: Taller de Integración — Analista en Sistemas (UADER).
-- Etapa: diseño de interfaz e identidad visual. Los datos son ficticios.
-- Requisito de la cátedra: la demo debe funcionar **local y sin internet**.
+- Materia: **Taller de Integración — Analista en Sistemas (UADER | FCyT)**.
+- Requisito de la cátedra: **100% local y sin internet** para la defensa final.
+- **Cobros y comprobantes internos:** no utiliza ninguna pasarela/API externa de pagos ni facturación fiscal AFIP; emite comprobantes internos de mostrador (`REM-XXXXXX`).
 
 ## Requisitos
 
-- Node.js 20 o superior (probado con Node 24.19).
-- npm 10 o superior (probado con npm 11.17).
+- Node.js 20 o superior.
+- Backend `ferrobot-back` corriendo en `http://localhost:3000` (configurable mediante `VITE_API_URL`) con MySQL 9 y Ollama local (`qwen2.5:3b` + `nomic-embed-text`).
 
 ## Cómo correrlo
 
@@ -24,56 +22,29 @@ Abrir `http://localhost:5173/`.
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | servidor de desarrollo con recarga en caliente |
-| `npm run build` | chequeo de tipos y build de producción en `dist/` |
-| `npm run lint` | ESLint sobre todo el proyecto |
-| `npm run preview` | sirve el build de producción |
+| `npm run dev` | Servidor de desarrollo con recarga en caliente |
+| `npm run build` | Chequeo de tipos (`tsc -b`) y build de producción en `dist/` |
+| `npm run lint` | ESLint estricto sobre todo el proyecto |
+| `npm run preview` | Sirve el build de producción |
 
-No se agregaron dependencias al template de Vite: React 19, TypeScript y CSS
-Modules. Las fuentes son del sistema, así que no hay pedidos externos.
+Sin dependencias de runtime extra (`D-06`): React 19, TypeScript 6 y CSS Modules con fuentes del sistema offline.
 
-## Qué se puede probar
+## Módulos implementados (control de acceso por rol)
 
-- Buscar productos por nombre, código o medida (`clavo 2`, `5/16`).
-- Elegir una variante, agregarla a la nota y ajustar cantidades con el teclado.
-- Cobrar y ver el comprobante (con trampa de foco y botón de impresión).
-- Abrir **Ferrobot** con el riel `IA` o con `F5`; cerrarlo con `Escape` o `F5`.
-- Preguntar por precio, stock, mínimo o medidas. Ferrobot **solo consulta** el
-  catálogo: no modifica la nota de venta.
+- **Acceso y cuenta (`LoginGate`, `AccountModals`)**: autenticación vía cookie `HttpOnly` (`credentials: 'include'`), recuperación por código temporal de un solo uso (30 min), cambio de contraseña propia y bandeja de comunicados internos.
+- **`POS` — Punto de venta (`VENDEDOR` y `ADMIN`)**: búsqueda instantánea, regla de medidas Nonio, cantidades editables, cálculo interno de efectivo (descuento y vuelto), transferencia y tarjeta (1/3/6 cuotas internas), emisión de remito interno imprimible (`ReceiptSheet`) y asistente **Ferrobot** (`F5`).
+- **`CAJA` — Ventas y cierre de caja (`VENDEDOR` y `ADMIN`)**: arqueo diario por forma de pago (acotado al usuario para vendedor; global + desglose por vendedor y anulación con reintegro de stock para admin) y reimpresión de remitos.
+- **`CAT` — Catálogo (`ADMIN`)**: ABM completo con baja lógica de productos, variantes (con costo y margen internos), categorías, marcas, reglas IA y refresco de caché vectorial.
+- **`INV` — Inventario (`ADMIN`)**: movimientos de stock (`INGRESO`, `EGRESO`, `AJUSTE`), alertas de stock mínimo y ABM de proveedores.
+- **`REP` — Dashboard y 3 Reportes Oficiales (`ADMIN`)**: KPIs consolidados y exportación en **Excel con logo (`.xls`)** y **CSV** de Ventas por período, Reposición a proveedores e Inventario valorado.
+- **`SIS` — Sistema (`ADMIN`)**: Backups de BD + configuración (`.enc` cifrado AES-256-GCM, `.json`, `.sql`) con descarga y restauración transaccional, ABM de usuarios + generador de códigos de recuperación, envío de comunicados y auditoría con alertas de actividad anómala.
+- **`AYU` — Ayuda funcional (`VENDEDOR` y `ADMIN`)**: guía operativa, atajos de teclado y reglas del sistema consumidas desde `GET /api/ayuda`.
 
-Atajos: `F5` abre/cierra Ferrobot, `Escape` cierra y devuelve el foco al
-buscador, `Enter` agrega la variante seleccionada.
+## Atajos de teclado
 
-## Estructura
-
-```
-src/
-  components/   AppShell, FerrobotPanel, ReceiptSheet, BootDial
-  views/        PosView (búsqueda, nota de venta, cobro)
-  lib/          búsqueda, formato es-AR, motor y estado de Ferrobot
-  data/         catálogo y venta ficticios
-  styles/       tokens y base de la dirección visual “Nonio”
-docs/
-  decisiones.md     registro D-01…
-  seguridad.md      checklist para la etapa backend
-  referencias-ia.md herramientas de IA evaluadas (no adoptadas)
-```
-
-## Documentación
-
-- `DESIGN.md` — contrato visual y de interacción.
-- `PRODUCT.md` — usuarios, alcance y reglas del producto.
-- `CONTEXT.md` — estado, pruebas y pendientes para retomar el proyecto.
-- `docs/decisiones.md` — decisiones abiertas y cerradas.
-
-## Estado y pendientes
-
-- Interfaz completa con datos mock; build y lint limpios.
-- `[Pendiente grupo]` backend, MySQL, autenticación y RAG.
-- `[Pendiente grupo]` alcance del asistente (D-33) y nombre definitivo (D-34).
-- `[Pendiente grupo]` test runner del frontend (D-16): hoy no hay tests.
-
-## Ramas
-
-- `main` — línea principal.
-- `devstelli` — rama personal de Guillermo Telli.
+- `F1`: volver al Punto de Venta (`POS`).
+- `F2`: enfocar el buscador del catálogo.
+- `↓ / ↑` y `← / →`: recorrer productos y medidas.
+- `Enter`: agregar la variante seleccionada.
+- `Ctrl + Enter`: emitir el remito interno.
+- `F5` / `Escape`: abrir o cerrar **Ferrobot**.

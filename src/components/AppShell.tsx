@@ -1,38 +1,54 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import s from './AppShell.module.css';
+import type { SectionId, UserRole } from '../lib/api';
 import { numericDate, time } from '../lib/format';
+import s from './AppShell.module.css';
 
-type Section = {
-  id: string;
+type RailSection = {
+  id: SectionId;
   short: string;
   label: string;
   hint: string;
-  ready: boolean;
+  adminOnly?: boolean;
 };
 
-const sections: Section[] = [
-  { id: 'pos', short: 'POS', label: 'Punto de venta', hint: 'F1', ready: true },
-  { id: 'catalogo', short: 'CAT', label: 'Catálogo', hint: 'F2', ready: false },
-  { id: 'inventario', short: 'INV', label: 'Inventario', hint: 'F3', ready: false },
-  { id: 'reportes', short: 'REP', label: 'Reportes', hint: 'F4', ready: false },
+const primarySections: RailSection[] = [
+  { id: 'pos', short: 'POS', label: 'Punto de venta', hint: 'F1' },
+  { id: 'caja', short: 'CAJA', label: 'Ventas y cierre de caja', hint: 'Caja' },
+  { id: 'catalogo', short: 'CAT', label: 'Catálogo y variantes', hint: 'Admin', adminOnly: true },
+  { id: 'inventario', short: 'INV', label: 'Stock, alertas y proveedores', hint: 'Admin', adminOnly: true },
+  { id: 'reportes', short: 'REP', label: 'Dashboard y reportes', hint: 'Admin', adminOnly: true },
+  { id: 'sistema', short: 'SIS', label: 'Backups, usuarios y auditoría', hint: 'Admin', adminOnly: true },
 ];
 
-const assistantSection = { short: 'IA', label: 'Ferrobot', hint: 'F5' };
-
 type AppShellProps = {
-  section: string;
-  /** Palabras guía: qué tramo se está viendo, calculado con los resultados. */
+  role: UserRole;
+  activeSection: SectionId;
+  onNavigate: (section: SectionId) => void;
+  sectionTitle: string;
   guide: ReactNode;
   assistantOpen: boolean;
   onAssistantToggle: () => void;
+  unreadNotifications: number;
+  onOpenNotifications: () => void;
+  onOpenChangePassword: () => void;
+  userLabel: string;
+  onLogout: () => void;
   children: ReactNode;
 };
 
 export function AppShell({
-  section,
+  role,
+  activeSection,
+  onNavigate,
+  sectionTitle,
   guide,
   assistantOpen,
   onAssistantToggle,
+  unreadNotifications,
+  onOpenNotifications,
+  onOpenChangePassword,
+  userLabel,
+  onLogout,
   children,
 }: AppShellProps) {
   const [now, setNow] = useState(() => new Date());
@@ -41,6 +57,10 @@ export function AppShell({
     const id = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(id);
   }, []);
+
+  const visibleSections = primarySections.filter(
+    (item) => !item.adminOnly || role === 'ADMIN',
+  );
 
   return (
     <div className={s.shell}>
@@ -51,14 +71,17 @@ export function AppShell({
         </div>
 
         <nav className={s.nav}>
-          {sections.map((item) =>
-            item.ready ? (
+          {visibleSections.map((item) => {
+            const isActive = activeSection === item.id;
+            return (
               <button
                 key={item.id}
                 type="button"
                 className={s.railItem}
-                data-active="true"
-                aria-current="page"
+                data-active={isActive}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => onNavigate(item.id)}
+                title={`${item.label} · ${item.hint}`}
               >
                 <span className={s.railTick} aria-hidden="true" />
                 <span className={s.railShort} aria-hidden="true">
@@ -68,18 +91,8 @@ export function AppShell({
                   {item.label} ({item.hint})
                 </span>
               </button>
-            ) : (
-              <span
-                key={item.id}
-                className={s.railItem}
-                data-pending="true"
-                aria-hidden="true"
-              >
-                <span className={s.railTick} />
-                <span className={s.railShort}>{item.short}</span>
-              </span>
-            ),
-          )}
+            );
+          })}
 
           <span className={s.railSplit} aria-hidden="true" />
 
@@ -91,27 +104,40 @@ export function AppShell({
             aria-controls="ferrobot"
             aria-keyshortcuts="F5"
             onClick={onAssistantToggle}
-            title="Ferrobot · F5"
+            title="Ferrobot IA · F5"
           >
             <span className={s.railTick} aria-hidden="true" />
             <span className={s.railShort} aria-hidden="true">
-              {assistantSection.short}
+              IA
             </span>
-            <span className="sr-only">
-              {assistantSection.label} ({assistantSection.hint})
+            <span className="sr-only">Ferrobot IA (F5)</span>
+          </button>
+
+          <button
+            type="button"
+            className={s.railItem}
+            data-active={activeSection === 'ayuda'}
+            aria-current={activeSection === 'ayuda' ? 'page' : undefined}
+            onClick={() => onNavigate('ayuda')}
+            title="Ayuda funcional integrada"
+          >
+            <span className={s.railTick} aria-hidden="true" />
+            <span className={s.railShort} aria-hidden="true">
+              AYU
             </span>
+            <span className="sr-only">Ayuda funcional integrada</span>
           </button>
         </nav>
 
         <p className={s.railFoot} aria-hidden="true">
-          v0.1
+          v1.0
         </p>
       </aside>
 
       <div className={s.main}>
         <header className={s.guide}>
           <div className={s.guideLead}>
-            <span className={s.guideSection}>{section}</span>
+            <span className={s.guideSection}>{sectionTitle}</span>
             <div className={s.guideWords}>{guide}</div>
           </div>
 
@@ -120,7 +146,25 @@ export function AppShell({
               {numericDate(now)} · {time(now)}
             </span>
             <span className={s.rule} aria-hidden="true" />
-            <span className={s.user}>Vendedor</span>
+            <button
+              type="button"
+              className={s.metaBtn}
+              data-alert={unreadNotifications > 0}
+              onClick={onOpenNotifications}
+            >
+              Avisos{unreadNotifications > 0 ? ` (${unreadNotifications})` : ''}
+            </button>
+            <button
+              type="button"
+              className={s.metaBtn}
+              onClick={onOpenChangePassword}
+            >
+              Clave
+            </button>
+            <span className={s.user}>{userLabel}</span>
+            <button type="button" className={s.logoutBtn} onClick={onLogout}>
+              Salir
+            </button>
           </div>
         </header>
 

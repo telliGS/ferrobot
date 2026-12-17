@@ -29,20 +29,30 @@ function productHaystack(product: Product): string {
  * la medida entra porque es la forma en que el mostrador nombra el producto
  * ("dame clavo de dos").
  */
-export function searchProducts(query: string): Hit[] {
+export function searchProducts(query: string, catalog: Product[] = products): Hit[] {
   const needle = normalize(query).trim();
 
   if (!needle) {
-    return frequentProductIds
-      .map((id) => products.find((product) => product.id === id))
+    const frequentHits = frequentProductIds
+      .map((id) => catalog.find((product) => product.id === id))
       .filter((product): product is Product => Boolean(product))
+      .map((product) => ({ product, variant: bestVariant(product, '') }));
+
+    if (frequentHits.length > 0) {
+      return frequentHits;
+    }
+
+    return catalog
+      .slice(0, 8)
+      .filter((product) => product.variants.length > 0)
       .map((product) => ({ product, variant: bestVariant(product, '') }));
   }
 
   const terms = needle.split(/\s+/).filter(Boolean);
 
-  return products
+  return catalog
     .filter((product) => {
+      if (product.variants.length === 0) return false;
       const haystack = productHaystack(product);
       return terms.every((term) => haystack.includes(term));
     })

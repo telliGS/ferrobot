@@ -7,20 +7,39 @@ import {
   type KeyboardEvent,
 } from 'react';
 import s from './PosView.module.css';
-import { AppShell } from '../components/AppShell';
 import { FerrobotPanel } from '../components/FerrobotPanel';
 import { ReceiptSheet } from '../components/ReceiptSheet';
-import { categories, products, type Product, type Variant } from '../data/catalog';
-import { paymentMethods, type PaymentMethod, type Sale } from '../data/sale';
-import { count, money, receiptNumber } from '../lib/format';
+import type { Product, Variant } from '../data/catalog';
+import {
+  paymentMethods,
+  type AllowedInstallments,
+  type PaymentMethod,
+  type ReceiptData,
+} from '../data/sale';
+import {
+  createSaleApi,
+  fetchCatalogApi,
+  fetchPaymentRulesApi,
+  type PaymentRulesDto,
+} from '../lib/api';
+import { count, money } from '../lib/format';
 import { searchProducts, stockState, type Hit } from '../lib/search';
 
-/** Índice variante → producto, para resolver el ticket sin recorrer el catálogo. */
-const variantIndex = new Map<string, { product: Product; variant: Variant }>(
-  products.flatMap((product) =>
-    product.variants.map((variant) => [variant.id, { product, variant }] as const),
-  ),
-);
+const DEFAULT_PAYMENT_RULES: PaymentRulesDto = {
+  efectivo: { discountPct: 10, supportsChange: true },
+  transferencia: { adjustmentPct: 0 },
+  tarjeta: {
+    installments: [
+      { count: 1, surchargePct: 0 },
+      { count: 3, surchargePct: 10 },
+      { count: 6, surchargePct: 20 },
+    ],
+  },
+};
+
+function round2(value: number): number {
+  return Number(value.toFixed(2));
+}
 
 type TicketLine = {
   variantId: string;
@@ -29,24 +48,104 @@ type TicketLine = {
   unitPrice: number;
 };
 
-const categoryName = (id: string) =>
-  categories.find((category) => category.id === id)?.name ?? '';
+type PosViewProps = {
+  assistantOpen: boolean;
+  onCloseAssistant: () => void;
+  onToggleAssistant: () => void;
+  onGuideChange: (guide: string) => void;
+};
 
-export function PosView() {
+export function PosView({
+  assistantOpen,
+  onCloseAssistant,
+  onToggleAssistant,
+  onGuideChange,
+}: PosViewProps) {
+  const [catalogCategories, setCatalogCategories] = useState<Array<{ id: string; name: string }>>(
+    [],
+  );
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  const [paymentRules, setPaymentRules] = useState<PaymentRulesDto>(DEFAULT_PAYMENT_RULES);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [charging, setCharging] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [listFocused, setListFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [variantByProduct, setVariantByProduct] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<TicketLine[]>([]);
   const [payment, setPayment] = useState<PaymentMethod>('efectivo');
-  const [sale, setSale] = useState<Sale | null>(null);
-  const [sequence, setSequence] = useState(43);
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [installments, setInstallments] = useState<AllowedInstallments>(1);
+  const [amountReceivedRaw, setAmountReceivedRaw] = useState('');
+  const [notes, setNotes] = useState('');
+  const [sale, setSale] = useState<ReceiptData | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Array<HTMLLIElement | null>>([]);
 
-  const results = useMemo(() => searchProducts(query), [query]);
+  const refreshCatalog = useCallback(async () => {
+    try {
+      const data = await fetchCatalogApi();
+      setCatalogCategories(data.categories);
+      setCatalogProducts(data.products);
+      setErrorBanner(null);
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : 'No se pudo cargar el catálogo desde la API.',
+      );
+    } finally {
+      setLoadingCatalog(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCatalogApi()
+      .then((data) => {
+        if (cancelled) return;
+        setCatalogCategories(data.categories);
+        setCatalogProducts(data.products);
+        setErrorBanner(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setErrorBanner(
+          err instanceof Error ? err.message : 'No se pudo cargar el catálogo desde la API.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCatalog(false);
+      });
+
+    fetchPaymentRulesApi()
+      .then((rules) => {
+        if (!cancelled) setPaymentRules(rules);
+      })
+      .catch(() => {
+        // Conserva defaults sincronizados con el backend.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const variantIndex = useMemo(
+    () =>
+      new Map<string, { product: Product; variant: Variant }>(
+        catalogProducts.flatMap((product) =>
+          product.variants.map((variant) => [variant.id, { product, variant }] as const),
+        ),
+      ),
+    [catalogProducts],
+  );
+
+  const categoryName = useCallback(
+    (id: string) => catalogCategories.find((category) => category.id === id)?.name ?? '',
+    [catalogCategories],
+  );
+
+  const results = useMemo(() => searchProducts(query, catalogProducts), [query, catalogProducts]);
   const safeIndex = Math.min(activeIndex, Math.max(results.length - 1, 0));
   const active: Hit | undefined = results[safeIndex];
 
@@ -57,8 +156,35 @@ export function PosView() {
     [variantByProduct],
   );
 
-  const total = lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
+  const subtotalBase = round2(lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0));
   const itemCount = lines.reduce((sum, line) => sum + line.qty, 0);
+
+  const adjustmentPct = useMemo(() => {
+    if (payment === 'efectivo') return -paymentRules.efectivo.discountPct;
+    if (payment === 'transferencia') return paymentRules.transferencia.adjustmentPct;
+    const plan = paymentRules.tarjeta.installments.find((item) => item.count === installments);
+    return plan?.surchargePct ?? 0;
+  }, [installments, payment, paymentRules]);
+
+  const adjustmentAmount = round2(subtotalBase * (adjustmentPct / 100));
+  const finalTotal = round2(Math.max(0, subtotalBase + adjustmentAmount));
+  const effectiveInstallments: AllowedInstallments = payment === 'tarjeta' ? installments : 1;
+  const installmentAmount = round2(finalTotal / effectiveInstallments);
+
+  const parsedReceived = useMemo(() => {
+    if (payment !== 'efectivo' || !amountReceivedRaw.trim()) return undefined;
+    const normalized = Number(amountReceivedRaw.replace(',', '.'));
+    return Number.isFinite(normalized) && normalized > 0 ? round2(normalized) : undefined;
+  }, [amountReceivedRaw, payment]);
+
+  const cashShortfall =
+    parsedReceived !== undefined && parsedReceived < finalTotal
+      ? round2(finalTotal - parsedReceived)
+      : 0;
+  const cashChange =
+    parsedReceived !== undefined && parsedReceived >= finalTotal
+      ? round2(parsedReceived - finalTotal)
+      : null;
 
   /* La fila activa se mantiene a la vista al recorrer con ↓/↑. Sin esto, con
      una lista más larga que el catálogo, se puede seleccionar una fila que no
@@ -82,70 +208,109 @@ export function PosView() {
     });
   }, []);
 
-  const changeQty = useCallback((variantId: string, delta: number) => {
-    setLines((previous) =>
-      previous.flatMap((line) => {
-        if (line.variantId !== variantId) return [line];
-        const stock = variantIndex.get(variantId)?.variant.stock ?? line.qty;
-        const next = line.qty + delta;
-        if (next <= 0) return [];
-        if (next > stock) return [line];
-        return [{ ...line, qty: next }];
-      }),
-    );
-  }, []);
+  const changeQty = useCallback(
+    (variantId: string, delta: number) => {
+      setLines((previous) =>
+        previous.flatMap((line) => {
+          if (line.variantId !== variantId) return [line];
+          const stock = variantIndex.get(variantId)?.variant.stock ?? line.qty;
+          const next = line.qty + delta;
+          if (next <= 0) return [];
+          if (next > stock) return [line];
+          return [{ ...line, qty: next }];
+        }),
+      );
+    },
+    [variantIndex],
+  );
 
-  const setQty = useCallback((variantId: string, qty: number) => {
-    setLines((previous) =>
-      previous.flatMap((line) => {
-        if (line.variantId !== variantId) return [line];
-        const stock = variantIndex.get(variantId)?.variant.stock ?? line.qty;
-        const next = Math.min(Math.max(qty, 0), stock);
-        if (next <= 0) return [];
-        return [{ ...line, qty: next }];
-      }),
-    );
-  }, []);
-
-  const toggleAssistant = useCallback(() => {
-    setAssistantOpen((open) => !open);
-  }, []);
+  const setQty = useCallback(
+    (variantId: string, qty: number) => {
+      setLines((previous) =>
+        previous.flatMap((line) => {
+          if (line.variantId !== variantId) return [line];
+          const stock = variantIndex.get(variantId)?.variant.stock ?? line.qty;
+          const next = Math.min(Math.max(qty, 0), stock);
+          if (next <= 0) return [];
+          return [{ ...line, qty: next }];
+        }),
+      );
+    },
+    [variantIndex],
+  );
 
   const closeAssistant = useCallback(() => {
-    setAssistantOpen(false);
+    onCloseAssistant();
     inputRef.current?.focus();
-  }, []);
+  }, [onCloseAssistant]);
 
   /** El puente con el mostrador: deja la variante exacta abierta en el catálogo. */
-  const revealVariant = useCallback((productId: string, variantId: string) => {
-    const entry = variantIndex.get(variantId);
-    if (!entry || entry.product.id !== productId) return;
+  const revealVariant = useCallback(
+    (productId: string, variantId: string) => {
+      const entry = variantIndex.get(variantId);
+      if (!entry || entry.product.id !== productId) return;
 
-    setQuery(entry.product.code);
-    setActiveIndex(0);
-    setVariantByProduct((previous) => ({ ...previous, [productId]: variantId }));
-    setListFocused(true);
-    setAssistantOpen(false);
-    inputRef.current?.focus();
-  }, []);
+      setQuery(entry.product.code);
+      setActiveIndex(0);
+      setVariantByProduct((previous) => ({ ...previous, [productId]: variantId }));
+      setListFocused(true);
+      onCloseAssistant();
+      inputRef.current?.focus();
+    },
+    [onCloseAssistant, variantIndex],
+  );
 
-  const charge = useCallback(() => {
-    if (lines.length === 0) return;
-    setAssistantOpen(false);
-    const saleLines = lines.flatMap((line) => {
-      const entry = variantIndex.get(line.variantId);
-      if (!entry) return [];
-      return [{ ...entry, qty: line.qty, unitPrice: line.unitPrice }];
-    });
-    setSale({
-      number: receiptNumber(sequence),
-      at: new Date(),
-      lines: saleLines,
-      total: saleLines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0),
-      payment,
-    });
-    setSequence((value) => value + 1);
-  }, [lines, payment, sequence]);
+  const charge = useCallback(async () => {
+    if (lines.length === 0 || charging || cashShortfall > 0) return;
+    onCloseAssistant();
+    setErrorBanner(null);
+
+    setCharging(true);
+    try {
+      const created = await createSaleApi({
+        payment,
+        installments: effectiveInstallments,
+        ...(parsedReceived !== undefined ? { amountReceived: parsedReceived } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+        items: lines.map((line) => ({ variantId: line.variantId, qty: line.qty })),
+      });
+      setSale({
+        number: created.number,
+        at: new Date(created.at),
+        payment: created.payment,
+        status: created.status,
+        sellerName: created.seller.name,
+        notes: created.notes,
+        lines: created.lines.map((item) => ({
+          key: `${item.variantId}`,
+          productName: item.productName,
+          variantLabel: item.variantLabel,
+          qty: item.qty,
+          unitPrice: item.unitPrice,
+          subtotal: item.subtotal,
+        })),
+        total: created.total,
+        pricing: created.pricing,
+      });
+      await refreshCatalog();
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : 'No se pudo registrar la venta.',
+      );
+    } finally {
+      setCharging(false);
+    }
+  }, [
+    cashShortfall,
+    charging,
+    effectiveInstallments,
+    lines,
+    notes,
+    onCloseAssistant,
+    parsedReceived,
+    payment,
+    refreshCatalog,
+  ]);
 
   useEffect(() => {
     function onKey(event: globalThis.KeyboardEvent) {
@@ -158,20 +323,20 @@ export function PosView() {
         event.preventDefault();
         if (sale) return;
         if (assistantOpen) {
-          setAssistantOpen(false);
+          onCloseAssistant();
           inputRef.current?.focus();
         } else {
-          setAssistantOpen(true);
+          onToggleAssistant();
         }
       }
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
-        charge();
+        void charge();
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [assistantOpen, charge, sale]);
+  }, [assistantOpen, charge, onCloseAssistant, onToggleAssistant, sale]);
 
   function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     switch (event.key) {
@@ -233,8 +398,9 @@ export function PosView() {
   }
 
   const guide = useMemo(() => {
+    if (loadingCatalog) return 'Cargando catálogo…';
     const trimmed = query.trim();
-    if (!trimmed) return `${results.length} productos frecuentes`;
+    if (!trimmed) return `${results.length} productos activos`;
     if (results.length === 0) return `Sin coincidencias para “${trimmed}”`;
     if (results.length === 1) {
       const hit = results[0];
@@ -247,7 +413,11 @@ export function PosView() {
     );
     const category = sameCategory ? categoryName(results[0].product.categoryId) : '';
     return `${results.length} productos${category ? ` · ${category}` : ''}`;
-  }, [query, results]);
+  }, [categoryName, loadingCatalog, query, results]);
+
+  useEffect(() => {
+    onGuideChange(guide);
+  }, [guide, onGuideChange]);
 
   const announcement = active
     ? `${active.product.name}, ${active.product.brand}, ${selectedVariant(active).label}, ${count(
@@ -256,12 +426,7 @@ export function PosView() {
     : 'Sin resultados';
 
   return (
-    <AppShell
-      section="Punto de venta"
-      guide={guide}
-      assistantOpen={assistantOpen}
-      onAssistantToggle={toggleAssistant}
-    >
+    <>
       <div className={s.pos} data-assistant={assistantOpen}>
         <section className={s.catalog} aria-label="Buscador de productos">
           <div className={s.searchRow}>
@@ -395,7 +560,7 @@ export function PosView() {
         <aside className={s.ticket} aria-label="Nota de venta">
           <header className={s.ticketHead}>
             <span className={s.ticketTitle}>Nota de venta</span>
-            <span className={s.ticketNumber}>{receiptNumber(sequence)}</span>
+            <span className={s.ticketNumber}>En curso</span>
           </header>
 
           {lines.length === 0 ? (
@@ -465,14 +630,33 @@ export function PosView() {
                 <dt>Artículos</dt>
                 <dd>{count(itemCount)}</dd>
               </div>
+              {adjustmentAmount !== 0 && lines.length > 0 && (
+                <>
+                  <div className={s.summaryRow}>
+                    <dt>Subtotal lista</dt>
+                    <dd>{money(subtotalBase)}</dd>
+                  </div>
+                  <div className={s.summaryRow}>
+                    <dt>
+                      {adjustmentPct < 0
+                        ? `Desc. efectivo (${Math.abs(adjustmentPct)}%)`
+                        : `Recargo (${adjustmentPct}%)`}
+                    </dt>
+                    <dd>
+                      {adjustmentAmount < 0 ? '− ' : '+ '}
+                      {money(Math.abs(adjustmentAmount))}
+                    </dd>
+                  </div>
+                </>
+              )}
               <div className={s.totalRow}>
                 <dt>Total</dt>
-                <dd>{money(total)}</dd>
+                <dd>{money(finalTotal)}</dd>
               </div>
             </dl>
 
             <fieldset className={s.payment}>
-              <legend className={s.legend}>Forma de pago</legend>
+              <legend className={s.legend}>Registro interno de pago (sin pasarela externa)</legend>
               <div className={s.payGrid}>
                 {paymentMethods.map((method) => (
                   <label
@@ -485,22 +669,90 @@ export function PosView() {
                       name="payment"
                       value={method.id}
                       checked={payment === method.id}
-                      onChange={() => setPayment(method.id)}
+                      onChange={() => {
+                        setPayment(method.id);
+                        if (method.id !== 'tarjeta') setInstallments(1);
+                        if (method.id !== 'efectivo') setAmountReceivedRaw('');
+                      }}
                       className="sr-only"
                     />
                     {method.label}
                   </label>
                 ))}
               </div>
+
+              {payment === 'efectivo' && lines.length > 0 && (
+                <div className={s.payExtra}>
+                  <label className={s.payExtraLabel} htmlFor="pos-cash-received">
+                    Paga con ($)
+                  </label>
+                  <input
+                    id="pos-cash-received"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className={s.payExtraInput}
+                    placeholder="Opcional"
+                    value={amountReceivedRaw}
+                    onChange={(event) => setAmountReceivedRaw(event.target.value)}
+                  />
+                  {cashChange !== null && (
+                    <span className={s.payExtraResult}>Vuelto: {money(cashChange)}</span>
+                  )}
+                  {cashShortfall > 0 && (
+                    <span className={s.payExtraWarn}>Faltan {money(cashShortfall)}</span>
+                  )}
+                </div>
+              )}
+
+              {payment === 'tarjeta' && (
+                <div className={s.installmentsRow}>
+                  <div className={s.payGrid}>
+                    {paymentRules.tarjeta.installments.map((plan) => (
+                      <button
+                        key={plan.count}
+                        type="button"
+                        className={s.payOption}
+                        data-checked={installments === plan.count}
+                        onClick={() => setInstallments(plan.count)}
+                      >
+                        {plan.count} cuota{plan.count > 1 ? 's' : ''}
+                        {plan.surchargePct > 0 ? ` (+${plan.surchargePct}%)` : ''}
+                      </button>
+                    ))}
+                  </div>
+                  {lines.length > 0 && installments > 1 && (
+                    <p className={s.payExtraResult}>
+                      {installments} cuotas internas de {money(installmentAmount)}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <input
+                type="text"
+                className={s.noteInput}
+                maxLength={140}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Observación interna del remito (opcional)"
+                aria-label="Observación interna del remito"
+              />
             </fieldset>
+
+            {errorBanner && (
+              <p className={s.errorBanner} role="alert">
+                {errorBanner}
+              </p>
+            )}
 
             <button
               type="button"
               className={s.charge}
-              onClick={charge}
-              disabled={lines.length === 0}
+              onClick={() => void charge()}
+              disabled={lines.length === 0 || charging || cashShortfall > 0}
             >
-              <span>Cobrar</span>
+              <span>{charging ? 'Registrando…' : 'Emitir remito interno'}</span>
               <span className={s.chargeKeys}>
                 <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
               </span>
@@ -510,6 +762,8 @@ export function PosView() {
 
         <FerrobotPanel
           open={assistantOpen}
+          online={true}
+          catalog={catalogProducts}
           onClose={closeAssistant}
           onReveal={revealVariant}
         />
@@ -522,13 +776,16 @@ export function PosView() {
             setSale(null);
             setLines([]);
             setPayment('efectivo');
+            setInstallments(1);
+            setAmountReceivedRaw('');
+            setNotes('');
             setQuery('');
             setActiveIndex(0);
             inputRef.current?.focus();
           }}
         />
       )}
-    </AppShell>
+    </>
   );
 }
 
