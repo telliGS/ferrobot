@@ -80,6 +80,9 @@
   Exportar CSV / Crear backup / Restaurar backup.
 - **Empleados (15/12/2026):** prototipo admin-only (F9), baja lógica, reactivación, usuario único,
   clave `demo` y restablecimiento simulado; no permite autobaja ni autocambio de rol.
+- **Alcance de prueba (16/12/2026):** Empleados y Tablero ADMIN —con sus acciones de herramientas
+  (CSV, backups, alta rápida)— son pantallas de la demo. Cuando el grupo entregue la base de datos se
+  pueden borrar y reemplazar por los módulos reales; no condicionan el modelo ni la API.
 - **Mi turno (15/12/2026):** franja visible en la nota de venta + diálogo con ventas de hoy del
   vendedor, totales, desglose por pago y comprobantes.
 - **Ferrobot global (15/12/2026):** overlay en la vista actual sin cambiar de ruta; la tarjeta “Ver en

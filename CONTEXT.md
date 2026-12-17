@@ -189,8 +189,11 @@ una medida anterior sin recorrer las intermedias. Queda la **fila que se abre** 
 - **Nuevos ingresos a la base**: movimientos `entrada` o `ajuste` positivo, ordenados por fecha, con
   producto, medida, cantidad, motivo y quién registró.
 - Además: gráfico de últimos 7 días y salud de inventario en dos columnas al pie.
+- **Alcance (16/12/2026):** el tablero y sus acciones de herramientas (CSV, backups, alta rápida) son
+  de prueba; cuando llegue la base de datos real se pueden borrar o reemplazar por los reportes del
+  backend.
 
-### Empleados (prototipo, `[Pendiente grupo]`)
+### Empleados (pantalla de prueba, descartable)
 
 - Ruta `staff` solo para Administración (`F9`, sección EMP del riel). Tabla con avatar, nombre, usuario,
   rol, estado y acciones.
@@ -200,8 +203,10 @@ una medida anterior sin recorrer las intermedias. Queda la **fila que se abre** 
 - Protecciones: no se puede dar de baja al propio usuario ni cambiar el propio rol.
 - Datos mock en `src/data/shop.ts` (`initialStaff`): Guillermo Telli (`admin`, administrador), Lucía
   Fernández (`vendedor`, vendedor), Pedro Gómez (`pedro`, vendedor **inactivo**).
-- `[Pendiente grupo]` si Empleados entra en el alcance real y si el Administrador también vende desde
-  el POS (hoy puede abrir POS con “Abrir POS”).
+- **Alcance (16/12/2026):** pantalla de prueba para operar la demo. Cuando el grupo entregue la base de
+  datos real se borra y se reemplaza por el ABM de usuarios del backend; no condiciona el modelo ni
+  los permisos definitivos.
+- `[Pendiente grupo]` si el Administrador también vende desde el POS (hoy puede abrir POS con “Abrir POS”).
 
 ### Mi turno
 

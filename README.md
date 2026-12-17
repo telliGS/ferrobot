@@ -67,6 +67,9 @@ las ventas, los empleados y los movimientos vuelven al mock inicial en cada reca
   de stock con movimiento trazable; ABM de proveedores.
 - **Empleados:** alta, edición, baja lógica, reactivación y restablecimiento
   simulado de clave; no permite autobaja ni autocambio de rol.
+- **Pantallas de prueba:** el Tablero ADMIN y Empleados son de la demo. Cuando
+  el grupo entregue la base de datos real se pueden borrar y reemplazar por los
+  módulos del backend.
 - **Reportes:** ventas, stock crítico y rotación; exportación CSV (BOM UTF-8,
   separador `;`) y hoja imprimible.
 - **Backups:** descarga de un JSON versionado y restauración con validación y
