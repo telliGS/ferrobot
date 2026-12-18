@@ -71,7 +71,7 @@ export function LoginGate({ onSuccess }: LoginGateProps) {
     <div className={s.backdrop}>
       <section className={s.card} aria-labelledby="login-title">
         <header className={s.head}>
-          <p className={s.kicker}>Ferretería POS · Acceso al mostrador</p>
+          <p className={s.kicker}>Ferretería POS · Acceso al sistema</p>
           <h1 className={s.title} id="login-title">
             {mode === 'login' ? 'Iniciar sesión' : 'Recuperar contraseña'}
           </h1>
@@ -122,7 +122,7 @@ export function LoginGate({ onSuccess }: LoginGateProps) {
 
             <div className={s.actions}>
               <button type="submit" className={s.primary} disabled={submitting}>
-                {submitting ? 'Ingresando…' : 'Entrar al POS'}
+                {submitting ? 'Ingresando…' : 'Ingresar'}
               </button>
               <button
                 type="button"
@@ -136,6 +136,9 @@ export function LoginGate({ onSuccess }: LoginGateProps) {
                 Tengo un código de recuperación
               </button>
             </div>
+            <p className={s.hint}>
+              El sistema abre automáticamente el Panel de Administración o el Mostrador según tu rol.
+            </p>
           </form>
         ) : (
           <form className={s.form} onSubmit={onResetSubmit}>

@@ -36,8 +36,12 @@ const EMPTY_PROVIDER: ProviderForm = {
   direccion: '',
 };
 
-export function InventarioView() {
-  const [tab, setTab] = useState<InvTab>('movimientos');
+type InventarioViewProps = {
+  initialTab?: InvTab;
+};
+
+export function InventarioView({ initialTab = 'movimientos' }: InventarioViewProps = {}) {
+  const [tab, setTab] = useState<InvTab>(initialTab);
   const [products, setProducts] = useState<ApiAdminProduct[]>([]);
   const [movements, setMovements] = useState<StockMovementDto[]>([]);
   const [movPagination, setMovPagination] = useState<PaginationMeta>({

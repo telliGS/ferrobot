@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { assistantStatusApi, chatApi, type AssistantStatusResponse } from './api';
+import {
+  assistantStatusApi,
+  chatApi,
+  type AssistantMode,
+  type AssistantStatusResponse,
+} from './api';
 import { answerFor, type FerrobotReply } from './ferrobot';
 
 export type FerrobotTurn =
@@ -9,7 +14,11 @@ export type FerrobotTurn =
 /** La consulta es local, pero un salto instantáneo no se lee como una consulta. */
 const THINKING_MS = 320;
 
-export function useFerrobot(online: boolean, panelOpen: boolean) {
+export function useFerrobot(
+  online: boolean,
+  panelOpen: boolean,
+  aiMode: AssistantMode = 'online',
+) {
   const [turns, setTurns] = useState<FerrobotTurn[]>([]);
   const [draft, setDraft] = useState('');
   const [thinking, setThinking] = useState(false);
@@ -18,6 +27,7 @@ export function useFerrobot(online: boolean, panelOpen: boolean) {
   const nextId = useRef(1);
   const timer = useRef<number | null>(null);
   const busy = useRef(false);
+  const requestGen = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -38,13 +48,26 @@ export function useFerrobot(online: boolean, panelOpen: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [online, panelOpen]);
+  }, [online, panelOpen, aiMode]);
+
+  const clear = useCallback(() => {
+    requestGen.current += 1;
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+    busy.current = false;
+    setThinking(false);
+    setDraft('');
+    setTurns([]);
+  }, []);
 
   const send = useCallback(
     (text: string) => {
       const value = text.trim();
       if (!value || busy.current) return;
 
+      const gen = ++requestGen.current;
       busy.current = true;
       setDraft('');
       setThinking(true);
@@ -55,6 +78,7 @@ export function useFerrobot(online: boolean, panelOpen: boolean) {
 
       if (!online) {
         timer.current = window.setTimeout(() => {
+          if (requestGen.current !== gen) return;
           const reply = answerFor(value);
           setTurns((previous) => [
             ...previous,
@@ -67,8 +91,9 @@ export function useFerrobot(online: boolean, panelOpen: boolean) {
         return;
       }
 
-      chatApi(value)
+      chatApi(value, undefined, aiMode)
         .then((res) => {
+          if (requestGen.current !== gen) return;
           const reply: FerrobotReply = {
             lead: res.respuesta,
             cards: res.productos.slice(0, 5).map((item) => ({
@@ -82,6 +107,7 @@ export function useFerrobot(online: boolean, panelOpen: boolean) {
           ]);
         })
         .catch((err) => {
+          if (requestGen.current !== gen) return;
           const msg =
             err instanceof Error
               ? err.message
@@ -99,12 +125,13 @@ export function useFerrobot(online: boolean, panelOpen: boolean) {
           ]);
         })
         .finally(() => {
+          if (requestGen.current !== gen) return;
           setThinking(false);
           busy.current = false;
         });
     },
-    [online],
+    [online, aiMode],
   );
 
-  return { turns, thinking, draft, setDraft, send, status };
+  return { turns, thinking, draft, setDraft, send, clear, status };
 }

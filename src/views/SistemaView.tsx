@@ -1,25 +1,28 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   createBackupApi,
-  createNotificationApi,
   createUserApi,
   deleteBackupApi,
   deleteNotificationApi,
   downloadAuditCsvApi,
   downloadBackupApi,
+  downloadEmailEmlApi,
   fetchAuditLogsApi,
   fetchAuditSummaryApi,
   fetchBackupsApi,
+  fetchSentEmailsApi,
   fetchSentNotificationsApi,
   fetchUsersApi,
   generateUserResetTokenApi,
   resetUserPasswordDirectApi,
   restoreBackupApi,
+  sendEmployeeEmailApi,
   updateUserApi,
   type AdminUserDto,
   type AuditLogDto,
   type AuditSummaryDto,
   type BackupMetadataDto,
+  type CorreoDespachoDto,
   type GeneratedResetTokenDto,
   type PaginationMeta,
   type SentNotificationDto,
@@ -31,6 +34,42 @@ import a from '../styles/admin.module.css';
 
 type SysTab = 'backups' | 'usuarios' | 'comunicados' | 'auditoria';
 
+const EMAIL_TEMPLATES: Array<{
+  label: string;
+  prioridad: 'INFO' | 'AVISO' | 'URGENTE';
+  asunto: string;
+  mensaje: string;
+}> = [
+  {
+    label: 'Horario / Turno',
+    prioridad: 'AVISO',
+    asunto: 'Actualización de horario de turno',
+    mensaje:
+      'Hola. Se informa una actualización en los horarios de atención de esta semana. Por favor confirmá lectura desde tu bandeja de avisos.',
+  },
+  {
+    label: 'Inventario',
+    prioridad: 'INFO',
+    asunto: 'Conteo físico y revisión de stock mínimo',
+    mensaje:
+      'Antes de cerrar la jornada, revisemos físicamente los productos que figuran bajo stock mínimo para preparar el pedido a proveedores.',
+  },
+  {
+    label: 'Aviso urgente',
+    prioridad: 'URGENTE',
+    asunto: 'Aviso urgente de mostrador',
+    mensaje:
+      'Por favor revisar este aviso urgente antes de continuar emitiendo remitos y marcar como leído.',
+  },
+  {
+    label: 'Cierre de caja',
+    prioridad: 'INFO',
+    asunto: 'Recordatorio de cierre de caja',
+    mensaje:
+      'Recordá controlar efectivo, transferencias y comprobantes REM en la sección CAJA antes de finalizar tu turno.',
+  },
+];
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -39,12 +78,19 @@ function formatBytes(bytes: number): string {
 
 type SistemaViewProps = {
   currentUser: SessionUser;
+  initialTab?: SysTab;
+  initialAuditSoloAccesos?: boolean;
 };
 
-export function SistemaView({ currentUser }: SistemaViewProps) {
-  const [tab, setTab] = useState<SysTab>('backups');
+export function SistemaView({
+  currentUser,
+  initialTab = 'backups',
+  initialAuditSoloAccesos = false,
+}: SistemaViewProps) {
+  const [tab, setTab] = useState<SysTab>(initialTab);
   const [backups, setBackups] = useState<BackupMetadataDto[]>([]);
   const [users, setUsers] = useState<AdminUserDto[]>([]);
+  const [sentEmails, setSentEmails] = useState<CorreoDespachoDto[]>([]);
   const [sentNotifs, setSentNotifs] = useState<SentNotificationDto[]>([]);
   const [auditSummary, setAuditSummary] = useState<AuditSummaryDto | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
@@ -73,32 +119,60 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
   const [directPwdUserId, setDirectPwdUserId] = useState<number | null>(null);
   const [directPwdValue, setDirectPwdValue] = useState('');
 
-  // Comunicados
-  const [nTitle, setNTitle] = useState('');
-  const [nMessage, setNMessage] = useState('');
-  const [nPriority, setNPriority] = useState<'INFO' | 'AVISO' | 'URGENTE'>('INFO');
-  const [nDestId, setNDestId] = useState('');
-  const [nExpires, setNExpires] = useState('');
+  // Correos y comunicados
+  const [mailScope, setMailScope] = useState<'TODOS' | 'VENDEDORES' | 'INDIVIDUAL'>('TODOS');
+  const [mailDestId, setMailDestId] = useState('');
+  const [mailSubject, setMailSubject] = useState('');
+  const [mailMessage, setMailMessage] = useState('');
+  const [mailPriority, setMailPriority] = useState<'INFO' | 'AVISO' | 'URGENTE'>('INFO');
+  const [mailExpires, setMailExpires] = useState('');
+  const [mailPublishInbox, setMailPublishInbox] = useState(true);
+  const [previewEmail, setPreviewEmail] = useState<CorreoDespachoDto | null>(null);
 
-  // Auditoría filtros
+  // Auditoría y Logs de ingreso filtros
+  const [auditSoloAccesos, setAuditSoloAccesos] = useState(initialAuditSoloAccesos);
   const [auditResultFilter, setAuditResultFilter] = useState<'' | 'OK' | 'ERROR' | 'DENEGADO'>('');
+  const [auditUserFilter, setAuditUserFilter] = useState('');
+  const [auditFrom, setAuditFrom] = useState('');
+  const [auditTo, setAuditTo] = useState('');
+  const [auditPage, setAuditPage] = useState(1);
 
-  async function reloadAll(auditResFilter = auditResultFilter) {
+  async function reloadAll(opts?: {
+    soloAccesos?: boolean;
+    resultado?: '' | 'OK' | 'ERROR' | 'DENEGADO';
+    usuarioId?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+  }) {
+    const nextSolo = opts?.soloAccesos ?? auditSoloAccesos;
+    const nextRes = opts?.resultado ?? auditResultFilter;
+    const nextUser = opts?.usuarioId ?? auditUserFilter;
+    const nextFrom = opts?.from ?? auditFrom;
+    const nextTo = opts?.to ?? auditTo;
+    const nextPage = opts?.page ?? auditPage;
+
     setError(null);
     try {
-      const [bks, usrs, notifs, audSum, audList] = await Promise.all([
+      const [bks, usrs, emails, notifs, audSum, audList] = await Promise.all([
         fetchBackupsApi(),
         fetchUsersApi(),
+        fetchSentEmailsApi(),
         fetchSentNotificationsApi(),
         fetchAuditSummaryApi(),
         fetchAuditLogsApi({
-          resultado: auditResFilter || undefined,
-          page: 1,
+          soloAccesos: nextSolo || undefined,
+          resultado: nextRes || undefined,
+          usuarioId: nextUser ? Number(nextUser) : undefined,
+          from: nextFrom || undefined,
+          to: nextTo || undefined,
+          page: nextPage,
           limit: 30,
         }),
       ]);
       setBackups(bks);
       setUsers(usrs);
+      setSentEmails(emails);
       setSentNotifs(notifs);
       setAuditSummary(audSum);
       setAuditLogs(audList.items);
@@ -115,14 +189,20 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
     Promise.all([
       fetchBackupsApi(),
       fetchUsersApi(),
+      fetchSentEmailsApi(),
       fetchSentNotificationsApi(),
       fetchAuditSummaryApi(),
-      fetchAuditLogsApi({ page: 1, limit: 30 }),
+      fetchAuditLogsApi({
+        soloAccesos: initialAuditSoloAccesos || undefined,
+        page: 1,
+        limit: 30,
+      }),
     ])
-      .then(([bks, usrs, notifs, audSum, audList]) => {
+      .then(([bks, usrs, emails, notifs, audSum, audList]) => {
         if (cancelled) return;
         setBackups(bks);
         setUsers(usrs);
+        setSentEmails(emails);
         setSentNotifs(notifs);
         setAuditSummary(audSum);
         setAuditLogs(audList.items);
@@ -138,7 +218,7 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialAuditSoloAccesos]);
 
   async function handleCreateBackup(format: 'enc' | 'json' | 'sql') {
     setBusy(true);
@@ -239,31 +319,43 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
     }
   }
 
-  async function handleCreateNotification(event: FormEvent<HTMLFormElement>) {
+  async function handleSendEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mailScope === 'INDIVIDUAL' && !mailDestId) {
+      setError('Seleccioná el empleado destinatario para el envío individual.');
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      await createNotificationApi({
-        titulo: nTitle.trim(),
-        mensaje: nMessage.trim(),
-        prioridad: nPriority,
-        destinatarioId: nDestId ? Number(nDestId) : null,
-        expiraEn: nExpires || null,
+      const sent = await sendEmployeeEmailApi({
+        alcance: mailScope,
+        destinatarioId: mailScope === 'INDIVIDUAL' ? Number(mailDestId) : null,
+        asunto: mailSubject.trim(),
+        mensaje: mailMessage.trim(),
+        prioridad: mailPriority,
+        publicarEnBandeja: mailPublishInbox,
+        expiraEn: mailExpires || null,
       });
-      setNTitle('');
-      setNMessage('');
-      setNDestId('');
-      setNExpires('');
-      setNotice('Comunicado interno enviado.');
+      setMailSubject('');
+      setMailMessage('');
+      setMailDestId('');
+      setMailExpires('');
+      setNotice(
+        `Correo despachado a ${sent.cantidadDestinatarios} destinatario(s) · ${sent.detalleEntrega}`,
+      );
       await reloadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo enviar el comunicado.');
+      setError(err instanceof Error ? err.message : 'No se pudo enviar el correo.');
     } finally {
       setBusy(false);
     }
   }
+
+  const activeUsers = users.filter((u) => u.active);
+  const activeVendedores = activeUsers.filter((u) => u.role === 'VENDEDOR');
+  const auditTotalPages = Math.max(1, Math.ceil(auditPagination.total / auditPagination.limit));
 
   return (
     <div className={a.page}>
@@ -291,7 +383,7 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
             data-active={tab === 'comunicados'}
             onClick={() => setTab('comunicados')}
           >
-            Comunicados ({sentNotifs.length})
+            Correos y Comunicados ({sentEmails.length})
           </button>
           <button
             type="button"
@@ -299,7 +391,7 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
             data-active={tab === 'auditoria'}
             onClick={() => setTab('auditoria')}
           >
-            Auditoría y Seguridad
+            Logs de Ingreso y Auditoría
           </button>
         </div>
       </nav>
@@ -713,35 +805,66 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
 
         {!loading && tab === 'comunicados' && (
           <>
-            <form className={a.section} onSubmit={handleCreateNotification}>
+            <form className={a.section} onSubmit={handleSendEmail}>
               <header className={a.sectionHead}>
-                <h2 className={a.sectionTitle}>Enviar comunicado interno al personal</h2>
+                <h2 className={a.sectionTitle}>Enviar correo y comunicado al personal</h2>
+                <span className={a.sectionMeta}>
+                  Bandeja interna + archivo .eml local (SMTP opcional sin bloquear offline)
+                </span>
               </header>
               <div className={a.sectionBody}>
+                <div className={a.toolbarInline}>
+                  {EMAIL_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      className={`${a.btnGhost} ${a.btnSmall}`}
+                      onClick={() => {
+                        setMailPriority(tpl.prioridad);
+                        setMailSubject(tpl.asunto);
+                        setMailMessage(tpl.mensaje);
+                      }}
+                    >
+                      Plantilla: {tpl.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className={a.formGrid}>
                   <div className={a.field}>
-                    <label className={a.label} htmlFor="n-title">
-                      Título
+                    <label className={a.label} htmlFor="mail-scope">
+                      Destinatarios
                     </label>
-                    <input
-                      id="n-title"
-                      className={a.input}
-                      required
-                      value={nTitle}
-                      onChange={(e) => setNTitle(e.target.value)}
-                      placeholder="Ej.: Horario especial de inventario"
-                    />
+                    <select
+                      id="mail-scope"
+                      className={a.select}
+                      value={mailScope}
+                      onChange={(e) => {
+                        const next = e.target.value as 'TODOS' | 'VENDEDORES' | 'INDIVIDUAL';
+                        setMailScope(next);
+                        if (next !== 'INDIVIDUAL') setMailDestId('');
+                      }}
+                    >
+                      <option value="TODOS">
+                        Todo el personal ({activeUsers.length})
+                      </option>
+                      <option value="VENDEDORES">
+                        Solo vendedores / empleados ({activeVendedores.length})
+                      </option>
+                      <option value="INDIVIDUAL">Un empleado específico</option>
+                    </select>
                   </div>
+
                   <div className={a.field}>
-                    <label className={a.label} htmlFor="n-prio">
+                    <label className={a.label} htmlFor="mail-prio">
                       Prioridad
                     </label>
                     <select
-                      id="n-prio"
+                      id="mail-prio"
                       className={a.select}
-                      value={nPriority}
+                      value={mailPriority}
                       onChange={(e) =>
-                        setNPriority(e.target.value as 'INFO' | 'AVISO' | 'URGENTE')
+                        setMailPriority(e.target.value as 'INFO' | 'AVISO' | 'URGENTE')
                       }
                     >
                       <option value="INFO">INFO</option>
@@ -749,62 +872,202 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
                       <option value="URGENTE">URGENTE</option>
                     </select>
                   </div>
+
                   <div className={a.field}>
-                    <label className={a.label} htmlFor="n-dest">
-                      Destinatario
-                    </label>
-                    <select
-                      id="n-dest"
-                      className={a.select}
-                      value={nDestId}
-                      onChange={(e) => setNDestId(e.target.value)}
-                    >
-                      <option value="">Todo el personal (Global)</option>
-                      {users
-                        .filter((u) => u.active)
-                        .map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name} ({u.username})
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                  <div className={a.field}>
-                    <label className={a.label} htmlFor="n-exp">
-                      Expira (opcional)
+                    <label className={a.label} htmlFor="mail-exp">
+                      Expira en bandeja (opcional)
                     </label>
                     <input
-                      id="n-exp"
+                      id="mail-exp"
                       type="date"
                       className={a.input}
-                      value={nExpires}
-                      onChange={(e) => setNExpires(e.target.value)}
+                      value={mailExpires}
+                      onChange={(e) => setMailExpires(e.target.value)}
                     />
                   </div>
+
+                  {mailScope === 'INDIVIDUAL' && (
+                    <div className={`${a.field} ${a.fieldWide}`}>
+                      <label className={a.label} htmlFor="mail-dest">
+                        Empleado destinatario (con email)
+                      </label>
+                      <select
+                        id="mail-dest"
+                        className={a.select}
+                        required
+                        value={mailDestId}
+                        onChange={(e) => setMailDestId(e.target.value)}
+                      >
+                        <option value="">Seleccionar empleado…</option>
+                        {activeUsers.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.name} ({u.username}) · {u.email} · {u.role}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <div className={`${a.field} ${a.fieldWide}`}>
-                    <label className={a.label} htmlFor="n-msg">
+                    <label className={a.label} htmlFor="mail-subj">
+                      Asunto
+                    </label>
+                    <input
+                      id="mail-subj"
+                      className={a.input}
+                      required
+                      minLength={3}
+                      maxLength={150}
+                      value={mailSubject}
+                      onChange={(e) => setMailSubject(e.target.value)}
+                      placeholder="Ej.: Cambio de horario / Aviso de inventario / Cierre de caja"
+                    />
+                  </div>
+
+                  <div className={`${a.field} ${a.fieldWide}`}>
+                    <label className={a.label} htmlFor="mail-msg">
                       Mensaje
                     </label>
                     <textarea
-                      id="n-msg"
+                      id="mail-msg"
                       className={a.textarea}
                       required
-                      value={nMessage}
-                      onChange={(e) => setNMessage(e.target.value)}
+                      minLength={3}
+                      maxLength={2000}
+                      value={mailMessage}
+                      onChange={(e) => setMailMessage(e.target.value)}
+                      placeholder="Redactá el motivo del correo o comunicado…"
                     />
                   </div>
                 </div>
-                <div>
+
+                <label className={a.checkboxRow}>
+                  <input
+                    type="checkbox"
+                    checked={mailPublishInbox}
+                    onChange={(e) => setMailPublishInbox(e.target.checked)}
+                  />
+                  Publicar también en la bandeja interna («Avisos») del empleado
+                </label>
+
+                <div className={a.toolbarInline}>
                   <button type="submit" className={a.btnPrimary} disabled={busy}>
-                    Publicar comunicado
+                    {busy ? 'Despachando…' : 'Enviar correo y publicar'}
                   </button>
+                  <span className={a.sectionMeta}>
+                    Si no hay internet ni SMTP configurado, nunca falla: entrega en bandeja interna y guarda el .eml local.
+                  </span>
                 </div>
               </div>
             </form>
 
             <section className={a.section}>
               <header className={a.sectionHead}>
-                <h2 className={a.sectionTitle}>Comunicados vigentes</h2>
+                <h2 className={a.sectionTitle}>
+                  Historial de correos despachados ({sentEmails.length})
+                </h2>
+                <span className={a.sectionMeta}>Formato RFC-5322 descargable (.eml)</span>
+              </header>
+              {sentEmails.length === 0 ? (
+                <p className={a.empty}>Todavía no se despacharon correos desde el panel.</p>
+              ) : (
+                <div className={a.tableWrap}>
+                  <table className={a.table}>
+                    <thead>
+                      <tr>
+                        <th>Fecha</th>
+                        <th>Destinatarios</th>
+                        <th>Asunto</th>
+                        <th>Canal</th>
+                        <th>Estado</th>
+                        <th className={a.right}>Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sentEmails.map((mail) => (
+                        <tr key={mail.id}>
+                          <td className={a.mono}>{dateTime(new Date(mail.creadoEn))}</td>
+                          <td>
+                            <strong>
+                              {mail.alcance === 'GLOBAL'
+                                ? 'Todo el personal'
+                                : mail.alcance === 'VENDEDORES'
+                                  ? 'Solo vendedores'
+                                  : mail.destinatario?.name ?? 'Empleado'}
+                            </strong>
+                            <div className={a.sectionMeta}>
+                              {mail.cantidadDestinatarios} dest. · {mail.destinatariosEmails.join(', ')}
+                            </div>
+                          </td>
+                          <td>
+                            <strong>{mail.asunto}</strong>
+                            <div className={a.sectionMeta}>
+                              <span
+                                className={a.badge}
+                                data-tone={
+                                  mail.prioridad === 'URGENTE'
+                                    ? 'danger'
+                                    : mail.prioridad === 'AVISO'
+                                      ? 'warn'
+                                      : 'neutral'
+                                }
+                              >
+                                {mail.prioridad}
+                              </span>
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              className={a.badge}
+                              data-tone={mail.canal === 'SMTP' ? 'ok' : 'neutral'}
+                            >
+                              {mail.canal === 'SMTP' ? 'SMTP' : 'BUZÓN LOCAL'}
+                            </span>
+                          </td>
+                          <td>
+                            <span
+                              className={a.badge}
+                              data-tone={mail.estado === 'ENVIADO' ? 'ok' : 'warn'}
+                            >
+                              {mail.estado === 'ENVIADO' ? 'ENVIADO' : 'OFFLINE .EML'}
+                            </span>
+                          </td>
+                          <td>
+                            <div className={a.actionsCell}>
+                              <button
+                                type="button"
+                                className={`${a.btnGhost} ${a.btnSmall}`}
+                                onClick={() => setPreviewEmail(mail)}
+                              >
+                                Vista previa
+                              </button>
+                              {mail.archivoEml && (
+                                <button
+                                  type="button"
+                                  className={`${a.btnPrimary} ${a.btnSmall}`}
+                                  onClick={() =>
+                                    void downloadEmailEmlApi(
+                                      mail.id,
+                                      mail.archivoEml ?? undefined,
+                                    )
+                                  }
+                                >
+                                  Descargar .eml
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section className={a.section}>
+              <header className={a.sectionHead}>
+                <h2 className={a.sectionTitle}>Comunicados vigentes en bandeja interna</h2>
               </header>
               {sentNotifs.length === 0 ? (
                 <p className={a.empty}>No hay comunicados activos enviados.</p>
@@ -945,29 +1208,56 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
             <section className={a.section}>
               <header className={a.sectionHead}>
                 <h2 className={a.sectionTitle}>
-                  Registro de auditoría ({count(auditPagination.total)})
+                  {auditSoloAccesos ? 'Logs de ingreso y sesiones' : 'Registro completo de auditoría'}{' '}
+                  ({count(auditPagination.total)})
                 </h2>
                 <div className={a.toolbarInline}>
-                  <select
-                    className={a.select}
-                    value={auditResultFilter}
-                    onChange={(e) => {
-                      const next = e.target.value as '' | 'OK' | 'ERROR' | 'DENEGADO';
-                      setAuditResultFilter(next);
-                      void reloadAll(next);
+                  <button
+                    type="button"
+                    className={`${auditSoloAccesos ? a.btnPrimary : a.btnGhost} ${a.btnSmall}`}
+                    onClick={() => {
+                      setAuditSoloAccesos(true);
+                      setAuditResultFilter('');
+                      setAuditPage(1);
+                      void reloadAll({ soloAccesos: true, resultado: '', page: 1 });
                     }}
                   >
-                    <option value="">Todos los resultados</option>
-                    <option value="OK">OK</option>
-                    <option value="DENEGADO">DENEGADO</option>
-                    <option value="ERROR">ERROR</option>
-                  </select>
+                    Logs de ingreso y sesiones
+                  </button>
+                  <button
+                    type="button"
+                    className={`${!auditSoloAccesos && !auditResultFilter ? a.btnPrimary : a.btnGhost} ${a.btnSmall}`}
+                    onClick={() => {
+                      setAuditSoloAccesos(false);
+                      setAuditResultFilter('');
+                      setAuditPage(1);
+                      void reloadAll({ soloAccesos: false, resultado: '', page: 1 });
+                    }}
+                  >
+                    Todos los eventos
+                  </button>
+                  <button
+                    type="button"
+                    className={`${!auditSoloAccesos && auditResultFilter === 'DENEGADO' ? a.btnPrimary : a.btnGhost} ${a.btnSmall}`}
+                    onClick={() => {
+                      setAuditSoloAccesos(false);
+                      setAuditResultFilter('DENEGADO');
+                      setAuditPage(1);
+                      void reloadAll({ soloAccesos: false, resultado: 'DENEGADO', page: 1 });
+                    }}
+                  >
+                    Solo denegados
+                  </button>
                   <button
                     type="button"
                     className={`${a.btnGhost} ${a.btnSmall}`}
                     onClick={() =>
                       void downloadAuditCsvApi({
+                        soloAccesos: auditSoloAccesos || undefined,
                         resultado: auditResultFilter || undefined,
+                        usuarioId: auditUserFilter ? Number(auditUserFilter) : undefined,
+                        from: auditFrom || undefined,
+                        to: auditTo || undefined,
                       })
                     }
                   >
@@ -976,14 +1266,93 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
                 </div>
               </header>
 
+              <div className={a.toolbar}>
+                <div className={a.field}>
+                  <label className={a.label} htmlFor="aud-user">
+                    Usuario
+                  </label>
+                  <select
+                    id="aud-user"
+                    className={a.select}
+                    value={auditUserFilter}
+                    onChange={(e) => setAuditUserFilter(e.target.value)}
+                  >
+                    <option value="">Todos</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.username} ({u.name})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={a.field}>
+                  <label className={a.label} htmlFor="aud-result">
+                    Resultado
+                  </label>
+                  <select
+                    id="aud-result"
+                    className={a.select}
+                    value={auditResultFilter}
+                    onChange={(e) =>
+                      setAuditResultFilter(e.target.value as '' | 'OK' | 'ERROR' | 'DENEGADO')
+                    }
+                  >
+                    <option value="">Todos</option>
+                    <option value="OK">OK</option>
+                    <option value="DENEGADO">DENEGADO</option>
+                    <option value="ERROR">ERROR</option>
+                  </select>
+                </div>
+
+                <div className={a.field}>
+                  <label className={a.label} htmlFor="aud-from">
+                    Desde
+                  </label>
+                  <input
+                    id="aud-from"
+                    type="date"
+                    className={a.input}
+                    value={auditFrom}
+                    onChange={(e) => setAuditFrom(e.target.value)}
+                  />
+                </div>
+
+                <div className={a.field}>
+                  <label className={a.label} htmlFor="aud-to">
+                    Hasta
+                  </label>
+                  <input
+                    id="aud-to"
+                    type="date"
+                    className={a.input}
+                    value={auditTo}
+                    onChange={(e) => setAuditTo(e.target.value)}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  className={a.btnPrimary}
+                  onClick={() => {
+                    setAuditPage(1);
+                    void reloadAll({ page: 1 });
+                  }}
+                >
+                  Filtrar
+                </button>
+              </div>
+
               <div className={a.tableWrap}>
                 <table className={a.table}>
                   <thead>
                     <tr>
-                      <th>Fecha</th>
+                      <th>Fecha / Hora</th>
                       <th>Usuario</th>
+                      <th>Rol</th>
                       <th>Acción</th>
                       <th>Entidad</th>
+                      <th>IP</th>
                       <th>Resultado</th>
                       <th>Detalle</th>
                     </tr>
@@ -993,11 +1362,13 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
                       <tr key={log.id}>
                         <td className={a.mono}>{dateTime(new Date(log.at))}</td>
                         <td className={a.mono}>{log.username ?? '—'}</td>
+                        <td className={a.mono}>{log.role ?? '—'}</td>
                         <td className={a.mono}>{log.action}</td>
                         <td className={a.mono}>
                           {log.entity}
                           {log.entityId ? ` #${log.entityId}` : ''}
                         </td>
+                        <td className={a.mono}>{log.ip ?? '—'}</td>
                         <td>
                           <span
                             className={a.badge}
@@ -1018,10 +1389,113 @@ export function SistemaView({ currentUser }: SistemaViewProps) {
                   </tbody>
                 </table>
               </div>
+
+              {auditTotalPages > 1 && (
+                <div className={a.toolbar}>
+                  <button
+                    type="button"
+                    className={`${a.btnGhost} ${a.btnSmall}`}
+                    disabled={auditPage <= 1}
+                    onClick={() => {
+                      const next = auditPage - 1;
+                      setAuditPage(next);
+                      void reloadAll({ page: next });
+                    }}
+                  >
+                    Anterior
+                  </button>
+                  <span className={a.sectionMeta}>
+                    Página {auditPage} / {auditTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className={`${a.btnGhost} ${a.btnSmall}`}
+                    disabled={auditPage >= auditTotalPages}
+                    onClick={() => {
+                      const next = auditPage + 1;
+                      setAuditPage(next);
+                      void reloadAll({ page: next });
+                    }}
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              )}
             </section>
           </>
         )}
       </div>
+
+      {previewEmail && (
+        <div
+          className={a.modalBackdrop}
+          role="presentation"
+          onClick={() => setPreviewEmail(null)}
+        >
+          <div
+            className={a.modalCard}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="email-preview-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className={a.modalHead}>
+              <h2 className={a.modalTitle} id="email-preview-title">
+                Vista previa de correo #{previewEmail.id}
+              </h2>
+              <button
+                type="button"
+                className={`${a.btnGhost} ${a.btnSmall}`}
+                onClick={() => setPreviewEmail(null)}
+              >
+                Cerrar
+              </button>
+            </header>
+            <div className={a.modalBody}>
+              <p className={a.sectionMeta}>
+                <strong>Asunto:</strong> {previewEmail.asunto}
+              </p>
+              <p className={a.sectionMeta}>
+                <strong>De:</strong> {previewEmail.remitente.name} ·{' '}
+                {dateTime(new Date(previewEmail.creadoEn))}
+              </p>
+              <p className={a.sectionMeta}>
+                <strong>Para ({previewEmail.cantidadDestinatarios}):</strong>{' '}
+                {previewEmail.destinatariosEmails.join(', ')}
+              </p>
+              <p className={a.sectionMeta}>
+                <strong>Entrega:</strong> {previewEmail.detalleEntrega}
+              </p>
+              <div className={a.codeBox} style={{ whiteSpace: 'pre-wrap' }}>
+                {previewEmail.mensaje}
+              </div>
+            </div>
+            <footer className={a.modalFoot}>
+              {previewEmail.archivoEml && (
+                <button
+                  type="button"
+                  className={a.btnPrimary}
+                  onClick={() =>
+                    void downloadEmailEmlApi(
+                      previewEmail.id,
+                      previewEmail.archivoEml ?? undefined,
+                    )
+                  }
+                >
+                  Descargar archivo .eml
+                </button>
+              )}
+              <button
+                type="button"
+                className={a.btnGhost}
+                onClick={() => setPreviewEmail(null)}
+              >
+                Cerrar
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

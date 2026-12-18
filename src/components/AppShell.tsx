@@ -11,13 +11,21 @@ type RailSection = {
   adminOnly?: boolean;
 };
 
+const adminHomeSection: RailSection = {
+  id: 'dashboard',
+  short: 'ADM',
+  label: 'Dashboard de administración',
+  hint: 'F9',
+  adminOnly: true,
+};
+
 const primarySections: RailSection[] = [
   { id: 'pos', short: 'POS', label: 'Punto de venta', hint: 'F1' },
   { id: 'caja', short: 'CAJA', label: 'Ventas y cierre de caja', hint: 'Caja' },
   { id: 'catalogo', short: 'CAT', label: 'Catálogo y variantes', hint: 'Admin', adminOnly: true },
   { id: 'inventario', short: 'INV', label: 'Stock, alertas y proveedores', hint: 'Admin', adminOnly: true },
-  { id: 'reportes', short: 'REP', label: 'Dashboard y reportes', hint: 'Admin', adminOnly: true },
-  { id: 'sistema', short: 'SIS', label: 'Backups, usuarios y auditoría', hint: 'Admin', adminOnly: true },
+  { id: 'reportes', short: 'REP', label: 'Reportes oficiales', hint: 'Admin', adminOnly: true },
+  { id: 'sistema', short: 'SIS', label: 'Backups, usuarios, correos y logs', hint: 'Admin', adminOnly: true },
 ];
 
 type AppShellProps = {
@@ -63,7 +71,7 @@ export function AppShell({
   );
 
   return (
-    <div className={s.shell}>
+    <div className={s.shell} data-role={role}>
       <aside className={s.rail} aria-label="Secciones del sistema">
         <div className={s.mark} aria-hidden="true">
           <span className={s.markH} />
@@ -71,6 +79,28 @@ export function AppShell({
         </div>
 
         <nav className={s.nav}>
+          {role === 'ADMIN' && (
+            <>
+              <button
+                type="button"
+                className={s.railItem}
+                data-active={activeSection === adminHomeSection.id}
+                aria-current={activeSection === adminHomeSection.id ? 'page' : undefined}
+                onClick={() => onNavigate(adminHomeSection.id)}
+                title={`${adminHomeSection.label} · ${adminHomeSection.hint}`}
+              >
+                <span className={s.railTick} aria-hidden="true" />
+                <span className={s.railShort} aria-hidden="true">
+                  {adminHomeSection.short}
+                </span>
+                <span className="sr-only">
+                  {adminHomeSection.label} ({adminHomeSection.hint})
+                </span>
+              </button>
+              <span className={s.railSplit} aria-hidden="true" />
+            </>
+          )}
+
           {visibleSections.map((item) => {
             const isActive = activeSection === item.id;
             return (
@@ -119,29 +149,41 @@ export function AppShell({
             data-active={activeSection === 'ayuda'}
             aria-current={activeSection === 'ayuda' ? 'page' : undefined}
             onClick={() => onNavigate('ayuda')}
-            title="Ayuda funcional integrada"
+            title="Manual de usuario y ayuda"
           >
             <span className={s.railTick} aria-hidden="true" />
             <span className={s.railShort} aria-hidden="true">
               AYU
             </span>
-            <span className="sr-only">Ayuda funcional integrada</span>
+            <span className="sr-only">Manual de usuario y ayuda</span>
           </button>
         </nav>
 
         <p className={s.railFoot} aria-hidden="true">
-          v1.0
+          {role === 'ADMIN' ? 'ADM' : 'POS'}
         </p>
       </aside>
 
       <div className={s.main}>
         <header className={s.guide}>
           <div className={s.guideLead}>
+            <span className={s.roleBadge} data-role={role}>
+              {role === 'ADMIN' ? 'MODO ADMIN' : 'MOSTRADOR · EMPLEADO'}
+            </span>
             <span className={s.guideSection}>{sectionTitle}</span>
             <div className={s.guideWords}>{guide}</div>
           </div>
 
           <div className={s.guideMeta}>
+            {role === 'ADMIN' && activeSection !== 'dashboard' && (
+              <button
+                type="button"
+                className={s.quickJumpBtn}
+                onClick={() => onNavigate('dashboard')}
+              >
+                ← Dashboard
+              </button>
+            )}
             <span className={s.clock}>
               {numericDate(now)} · {time(now)}
             </span>

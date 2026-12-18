@@ -40,14 +40,15 @@ export const catalogStats = {
 };
 
 export const ferrobotIntro = {
-  lead: 'Precio, stock y medidas del catálogo local.',
-  note: 'No modifico la nota de venta. Respuestas sobre datos de demostración.',
+  lead: 'Copiloto ferretero conectado al stock y precios en tiempo real.',
+  note: 'Describí el problema del cliente, una medida o un producto. Te muestro opciones disponibles para abrir directo en el catálogo.',
 };
 
 export const suggestions: FerrobotChoice[] = [
-  { label: 'clavo 2"', query: 'clavo 2"' },
-  { label: '¿qué hay en 5/16?', query: '¿qué hay en 5/16?' },
-  { label: '¿qué está bajo mínimo?', query: '¿qué está bajo mínimo?' },
+  { label: 'Gotera en la canilla', query: 'Tengo una gotera en la canilla, ¿qué me sirve?' },
+  { label: 'Fijar en pared', query: '¿Qué tarugos y tornillos sirven para fijar en pared?' },
+  { label: 'Clavo 2" precio y stock', query: 'clavo 2"' },
+  { label: '¿Qué hay en 5/16?', query: '¿qué hay en 5/16?' },
 ];
 
 /* --- Vocabulario ------------------------------------------------------- */

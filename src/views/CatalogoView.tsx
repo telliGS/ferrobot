@@ -81,8 +81,12 @@ const EMPTY_VARIANT_FORM: VariantFormState = {
   tagsExtra: '',
 };
 
-export function CatalogoView() {
-  const [tab, setTab] = useState<CatalogTab>('productos');
+type CatalogoViewProps = {
+  initialTab?: CatalogTab;
+};
+
+export function CatalogoView({ initialTab = 'productos' }: CatalogoViewProps = {}) {
+  const [tab, setTab] = useState<CatalogTab>(initialTab);
   const [products, setProducts] = useState<ApiAdminProduct[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [brands, setBrands] = useState<ApiBrand[]>([]);

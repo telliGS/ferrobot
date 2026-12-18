@@ -20,6 +20,7 @@ import {
   createSaleApi,
   fetchCatalogApi,
   fetchPaymentRulesApi,
+  type AssistantMode,
   type PaymentRulesDto,
 } from '../lib/api';
 import { count, money } from '../lib/format';
@@ -50,6 +51,10 @@ type TicketLine = {
 
 type PosViewProps = {
   assistantOpen: boolean;
+  aiMode: AssistantMode;
+  togglingAiMode: boolean;
+  onChangeAiMode: (mode: AssistantMode) => void;
+  onOpenAssistant: () => void;
   onCloseAssistant: () => void;
   onToggleAssistant: () => void;
   onGuideChange: (guide: string) => void;
@@ -57,6 +62,10 @@ type PosViewProps = {
 
 export function PosView({
   assistantOpen,
+  aiMode,
+  togglingAiMode,
+  onChangeAiMode,
+  onOpenAssistant,
   onCloseAssistant,
   onToggleAssistant,
   onGuideChange,
@@ -79,6 +88,7 @@ export function PosView({
   const [amountReceivedRaw, setAmountReceivedRaw] = useState('');
   const [notes, setNotes] = useState('');
   const [sale, setSale] = useState<ReceiptData | null>(null);
+  const [pendingAiQuery, setPendingAiQuery] = useState<{ id: number; text: string } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Array<HTMLLIElement | null>>([]);
@@ -244,6 +254,16 @@ export function PosView({
     inputRef.current?.focus();
   }, [onCloseAssistant]);
 
+  const askAssistant = useCallback(
+    (rawText: string) => {
+      const text = rawText.trim();
+      if (!text) return;
+      onOpenAssistant();
+      setPendingAiQuery((prev) => ({ id: (prev?.id ?? 0) + 1, text }));
+    },
+    [onOpenAssistant],
+  );
+
   /** El puente con el mostrador: deja la variante exacta abierta en el catálogo. */
   const revealVariant = useCallback(
     (productId: string, variantId: string) => {
@@ -254,7 +274,7 @@ export function PosView({
       setActiveIndex(0);
       setVariantByProduct((previous) => ({ ...previous, [productId]: variantId }));
       setListFocused(true);
-      onCloseAssistant();
+      if (window.innerWidth <= 900) onCloseAssistant();
       inputRef.current?.focus();
     },
     [onCloseAssistant, variantIndex],
@@ -262,7 +282,7 @@ export function PosView({
 
   const charge = useCallback(async () => {
     if (lines.length === 0 || charging || cashShortfall > 0) return;
-    onCloseAssistant();
+    if (window.innerWidth <= 900) onCloseAssistant();
     setErrorBanner(null);
 
     setCharging(true);
@@ -448,6 +468,17 @@ export function PosView({
               spellCheck={false}
             />
             <kbd id="pos-search-help">F2</kbd>
+            <button
+              type="button"
+              className={s.aiToggle}
+              data-open={assistantOpen}
+              aria-pressed={assistantOpen}
+              onClick={onToggleAssistant}
+            >
+              <span className={s.aiToggleDot} aria-hidden="true" />
+              <span>Ferrobot IA</span>
+              <kbd>F5</kbd>
+            </button>
           </div>
 
           <div className={s.columns} aria-hidden="true">
@@ -532,6 +563,15 @@ export function PosView({
                   Probá con el código del producto o con la medida. Por ejemplo
                   <span className={s.mono}> clavo 2</span>.
                 </p>
+                {query.trim() && (
+                  <button
+                    type="button"
+                    className={s.askAiBtn}
+                    onClick={() => askAssistant(query)}
+                  >
+                    Consultar “{query.trim()}” con Ferrobot IA →
+                  </button>
+                )}
               </li>
             )}
           </ol>
@@ -553,6 +593,9 @@ export function PosView({
             </span>
             <span>
               <kbd>Ctrl</kbd>+<kbd>Enter</kbd> cobrar
+            </span>
+            <span>
+              <kbd>F5</kbd> Ferrobot IA
             </span>
           </footer>
         </section>
@@ -763,7 +806,11 @@ export function PosView({
         <FerrobotPanel
           open={assistantOpen}
           online={true}
+          aiMode={aiMode}
+          togglingAiMode={togglingAiMode}
+          onChangeAiMode={onChangeAiMode}
           catalog={catalogProducts}
+          pendingQuery={pendingAiQuery}
           onClose={closeAssistant}
           onReveal={revealVariant}
         />

@@ -151,22 +151,22 @@ kbd {
   }
 }
 
-/* Al imprimir, solo existe el comprobante. */
+/* Al imprimir: comprobante por defecto, o manual cuando body[data-printing-manual='true']. */
 @media print {
   body {
     background: #fff;
   }
 
-  body * {
+  body:not([data-printing-manual='true']) * {
     visibility: hidden !important;
   }
 
-  [data-receipt-sheet],
-  [data-receipt-sheet] * {
+  body:not([data-printing-manual='true']) [data-receipt-sheet],
+  body:not([data-printing-manual='true']) [data-receipt-sheet] * {
     visibility: visible !important;
   }
 
-  [data-receipt-sheet] {
+  body:not([data-printing-manual='true']) [data-receipt-sheet] {
     position: fixed;
     inset: 0;
     width: 100%;
@@ -176,6 +176,30 @@ kbd {
     padding: 14mm 12mm;
     overflow: visible;
     border: 0;
+    background: #fff;
+  }
+
+  body[data-printing-manual='true'] {
+    height: auto;
+  }
+
+  body[data-printing-manual='true'] #root,
+  body[data-printing-manual='true'] * {
+    visibility: hidden !important;
+  }
+
+  body[data-printing-manual='true'] [data-print-manual],
+  body[data-printing-manual='true'] [data-print-manual] * {
+    visibility: visible !important;
+  }
+
+  body[data-printing-manual='true'] [data-print-manual] {
+    position: static;
+    display: block !important;
+    width: 100%;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 8mm 10mm;
     background: #fff;
   }
 }

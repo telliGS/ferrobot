@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type FormEvent } from 'react';
 import s from './FerrobotPanel.module.css';
 import { products as mockProducts, type Product, type Variant } from '../data/catalog';
+import type { AssistantMode } from '../lib/api';
 import {
   ferrobotIntro,
   suggestions,
@@ -15,7 +16,11 @@ import { useFerrobot, type FerrobotTurn } from '../lib/useFerrobot';
 type FerrobotPanelProps = {
   open: boolean;
   online: boolean;
+  aiMode?: AssistantMode;
+  togglingAiMode?: boolean;
+  onChangeAiMode?: (mode: AssistantMode) => void;
   catalog?: Product[];
+  pendingQuery?: { id: number; text: string } | null;
   onClose: () => void;
   onReveal: (productId: string, variantId: string) => void;
 };
@@ -28,13 +33,22 @@ type FerrobotPanelProps = {
 export function FerrobotPanel({
   open,
   online,
+  aiMode = 'online',
+  togglingAiMode = false,
+  onChangeAiMode,
   catalog = mockProducts,
+  pendingQuery = null,
   onClose,
   onReveal,
 }: FerrobotPanelProps) {
-  const { turns, thinking, draft, setDraft, send, status } = useFerrobot(online, open);
+  const { turns, thinking, draft, setDraft, send, clear, status } = useFerrobot(
+    online,
+    open,
+    aiMode,
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLOListElement>(null);
+  const lastPendingIdRef = useRef(0);
 
   const variantIndex = useMemo(() => {
     const map = new Map<string, { product: Product; variant: Variant }>();
@@ -46,17 +60,41 @@ export function FerrobotPanel({
     return map;
   }, [catalog]);
 
+  const statusTone = !online
+    ? 'ok'
+    : aiMode === 'offline'
+      ? status?.provider === 'offline'
+        ? 'warn'
+        : 'ok'
+      : status?.provider === 'groq' || status?.provider === 'ollama'
+        ? 'ok'
+        : status?.provider === 'offline'
+          ? 'warn'
+          : 'neutral';
+
   const statusLabel = !online
     ? `Catálogo local · ${catalog.length} productos`
-    : status?.provider === 'groq'
-      ? `Groq nube · ${catalog.length} productos`
-      : status?.provider === 'ollama'
-        ? `Ollama local · ${catalog.length} productos`
-        : `Servidor conectado · ${catalog.length} productos`;
+    : aiMode === 'offline'
+      ? status?.provider === 'offline'
+        ? `Offline · IA sin conexión · ${catalog.length} productos`
+        : `Offline · Ollama local · ${catalog.length} productos`
+      : status?.provider === 'groq'
+        ? `Groq nube · ${catalog.length} productos`
+        : status?.provider === 'ollama'
+          ? `Ollama local · ${catalog.length} productos`
+          : status?.provider === 'offline'
+            ? `IA Offline · ${catalog.length} productos`
+            : `Servidor conectado · ${catalog.length} productos`;
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !pendingQuery || pendingQuery.id === lastPendingIdRef.current) return;
+    lastPendingIdRef.current = pendingQuery.id;
+    send(pendingQuery.text);
+  }, [open, pendingQuery, send]);
 
   /* El registro se queda abajo, como una libreta que se sigue escribiendo. */
   useEffect(() => {
@@ -85,25 +123,69 @@ export function FerrobotPanel({
       }}
     >
       <header className={s.head}>
-        <div className={s.headText}>
-          <p className={s.kicker}>Asistente de mostrador</p>
-          <h2 className={s.title} id="ferrobot-title">
-            Ferrobot
-          </h2>
-          <p className={s.status}>
-            <span className={s.statusDot} aria-hidden="true" />
-            {statusLabel}
-          </p>
+        <div className={s.headTop}>
+          <div className={s.headText}>
+            <p className={s.kicker}>Copiloto IA · Mostrador</p>
+            <h2 className={s.title} id="ferrobot-title">
+              Ferrobot
+            </h2>
+            <p className={s.status} data-tone={statusTone}>
+              <span className={s.statusDot} aria-hidden="true" />
+              {statusLabel}
+            </p>
+          </div>
+
+          <div className={s.headActions}>
+            {turns.length > 0 && (
+              <button
+                type="button"
+                className={s.clearBtn}
+                onClick={clear}
+              >
+                Nueva consulta
+              </button>
+            )}
+            <button
+              type="button"
+              className={s.close}
+              onClick={onClose}
+              aria-label="Ocultar Ferrobot"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
         </div>
 
-        <button
-          type="button"
-          className={s.close}
-          onClick={onClose}
-          aria-label="Cerrar Ferrobot"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
+        {online && onChangeAiMode && (
+          <div className={s.modeSwitch} role="group" aria-label="Modo de conexión de Ferrobot">
+            <button
+              type="button"
+              className={s.modeOption}
+              data-option="online"
+              data-active={aiMode === 'online'}
+              aria-pressed={aiMode === 'online'}
+              disabled={togglingAiMode}
+              onClick={() => onChangeAiMode('online')}
+              title="Groq nube con fallback automático a Ollama local"
+            >
+              <span className={s.modeDot} aria-hidden="true" />
+              Online
+            </button>
+            <button
+              type="button"
+              className={s.modeOption}
+              data-option="offline"
+              data-active={aiMode === 'offline'}
+              aria-pressed={aiMode === 'offline'}
+              disabled={togglingAiMode}
+              onClick={() => onChangeAiMode('offline')}
+              title="Solo Ollama local, sin esperar internet"
+            >
+              <span className={s.modeDot} aria-hidden="true" />
+              Offline
+            </button>
+          </div>
+        )}
       </header>
 
       <ol
@@ -175,7 +257,7 @@ export function FerrobotPanel({
             className={s.input}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={'Ej.: clavo 2" o 5/16'}
+            placeholder={'Ej.: gotera en canilla, mecha 8mm, clavo 2"'}
             autoComplete="off"
             spellCheck={false}
           />
@@ -334,7 +416,7 @@ function VariantCard({
         <span className={s.cardStock} data-state={state}>
           {stock}
         </span>
-        <span className={s.cardGo}>Ver en el catálogo</span>
+        <span className={s.cardGo}>Ver en catálogo →</span>
       </span>
     </button>
   );

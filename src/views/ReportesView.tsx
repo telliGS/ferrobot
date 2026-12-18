@@ -22,8 +22,12 @@ import a from '../styles/admin.module.css';
 
 type ReportTab = 'ventas' | 'reposicion' | 'inventario';
 
-export function ReportesView() {
-  const [tab, setTab] = useState<ReportTab>('ventas');
+type ReportesViewProps = {
+  initialTab?: ReportTab;
+};
+
+export function ReportesView({ initialTab = 'ventas' }: ReportesViewProps = {}) {
+  const [tab, setTab] = useState<ReportTab>(initialTab);
   const [dashboard, setDashboard] = useState<DashboardKpisDto | null>(null);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [providers, setProviders] = useState<ProviderDto[]>([]);

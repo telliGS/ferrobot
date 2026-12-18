@@ -18,6 +18,7 @@ const LEGACY_TOKEN_KEY = 'ferrobot_token';
 const USER_KEY = 'ferrobot_user';
 
 export type SectionId =
+  | 'dashboard'
   | 'pos'
   | 'caja'
   | 'catalogo'
@@ -25,6 +26,12 @@ export type SectionId =
   | 'reportes'
   | 'sistema'
   | 'ayuda';
+
+export type HealthResponse = {
+  ok: boolean;
+  db: string;
+  cached_vectors: number;
+};
 
 export type UserRole = 'ADMIN' | 'VENDEDOR';
 
@@ -343,6 +350,34 @@ export type SentNotificationDto = NotificationDto & {
   lecturasCount: number;
 };
 
+export type CorreoDespachoDto = {
+  id: number;
+  notificacionId: number | null;
+  alcance: 'GLOBAL' | 'INDIVIDUAL' | 'VENDEDORES';
+  destinatario: { id: number; name: string } | null;
+  destinatariosEmails: string[];
+  cantidadDestinatarios: number;
+  asunto: string;
+  mensaje: string;
+  prioridad: 'INFO' | 'AVISO' | 'URGENTE';
+  canal: 'SMTP' | 'BUZON_LOCAL';
+  estado: 'ENVIADO' | 'GUARDADO_OFFLINE';
+  detalleEntrega: string;
+  archivoEml: string | null;
+  remitente: { id: number; name: string };
+  creadoEn: string;
+};
+
+export type SendEmployeeEmailBody = {
+  asunto: string;
+  mensaje: string;
+  prioridad: 'INFO' | 'AVISO' | 'URGENTE';
+  alcance: 'TODOS' | 'VENDEDORES' | 'INDIVIDUAL';
+  destinatarioId?: number | null;
+  publicarEnBandeja?: boolean;
+  expiraEn?: string | null;
+};
+
 export type AuditLogDto = {
   id: number;
   at: string;
@@ -374,6 +409,7 @@ export type AuditSummaryDto = {
     cantidad: number;
   }>;
   ultimosEventos: AuditLogDto[];
+  ultimosIngresos?: AuditLogDto[];
 };
 
 export type HelpResponseDto = {
@@ -417,7 +453,10 @@ export type ApiChatResponse = {
   }>;
 };
 
+export type AssistantMode = 'online' | 'offline';
+
 export type AssistantStatusResponse = {
+  mode?: AssistantMode;
   provider: 'groq' | 'ollama' | 'offline';
   groq_configured: boolean;
   groq_in_cooldown: boolean;
@@ -487,6 +526,15 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   return payload as T;
 }
 
+function sanitizeDownloadFilename(rawName: string, fallback: string): string {
+  const base = rawName.split(/[\\/]/).pop()?.trim() ?? '';
+  const cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (!cleaned || /^\.+$/.test(cleaned) || cleaned.startsWith('.')) {
+    return fallback;
+  }
+  return cleaned;
+}
+
 export async function downloadAuthenticatedFile(
   path: string,
   fallbackFilename: string,
@@ -503,7 +551,10 @@ export async function downloadAuthenticatedFile(
 
   const disposition = res.headers.get('content-disposition') ?? '';
   const match = /filename="?([^";]+)"?/i.exec(disposition);
-  const filename = match?.[1] || fallbackFilename;
+  const filename = sanitizeDownloadFilename(
+    match?.[1] || fallbackFilename,
+    fallbackFilename,
+  );
 
   const blob = await res.blob();
   const objectUrl = URL.createObjectURL(blob);
@@ -1129,6 +1180,26 @@ export async function deleteNotificationApi(id: number): Promise<{ ok: true }> {
   });
 }
 
+export async function fetchSentEmailsApi(): Promise<CorreoDespachoDto[]> {
+  return requestJson<CorreoDespachoDto[]>('/api/notificaciones/correos');
+}
+
+export async function sendEmployeeEmailApi(
+  body: SendEmployeeEmailBody,
+): Promise<CorreoDespachoDto> {
+  return requestJson<CorreoDespachoDto>('/api/notificaciones/correo', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function downloadEmailEmlApi(
+  id: number,
+  fallbackName = `correo-${id}.eml`,
+): Promise<void> {
+  return downloadAuthenticatedFile(`/api/notificaciones/correos/${id}/eml`, fallbackName);
+}
+
 export async function fetchAuditSummaryApi(): Promise<AuditSummaryDto> {
   return requestJson<AuditSummaryDto>('/api/auditoria/resumen');
 }
@@ -1136,26 +1207,42 @@ export async function fetchAuditSummaryApi(): Promise<AuditSummaryDto> {
 export async function fetchAuditLogsApi(params: {
   accion?: string;
   resultado?: 'OK' | 'ERROR' | 'DENEGADO';
+  usuarioId?: number;
+  soloAccesos?: boolean;
   from?: string;
   to?: string;
   page?: number;
   limit?: number;
 } = {}): Promise<{ items: AuditLogDto[]; pagination: PaginationMeta }> {
   return requestJson<{ items: AuditLogDto[]; pagination: PaginationMeta }>(
-    `/api/auditoria${buildQuery(params)}`,
+    `/api/auditoria${buildQuery({
+      ...params,
+      soloAccesos: params.soloAccesos ? 'true' : undefined,
+    })}`,
   );
 }
 
 export async function downloadAuditCsvApi(params: {
   accion?: string;
   resultado?: 'OK' | 'ERROR' | 'DENEGADO';
+  usuarioId?: number;
+  soloAccesos?: boolean;
   from?: string;
   to?: string;
 } = {}): Promise<void> {
   return downloadAuthenticatedFile(
-    `/api/auditoria${buildQuery({ ...params, format: 'csv', limit: 100 })}`,
-    'auditoria-logs.csv',
+    `/api/auditoria${buildQuery({
+      ...params,
+      soloAccesos: params.soloAccesos ? 'true' : undefined,
+      format: 'csv',
+      limit: 100,
+    })}`,
+    params.soloAccesos ? 'logs-ingreso.csv' : 'auditoria-logs.csv',
   );
+}
+
+export async function fetchHealthApi(): Promise<HealthResponse> {
+  return requestJson<HealthResponse>('/health');
 }
 
 /* --- Asistente IA y Ayuda ----------------------------------------------- */
@@ -1164,15 +1251,32 @@ export async function fetchHelpApi(): Promise<HelpResponseDto> {
   return requestJson<HelpResponseDto>('/api/ayuda');
 }
 
-export async function chatApi(mensaje: string): Promise<ApiChatResponse> {
+export async function chatApi(
+  mensaje: string,
+  topK?: number,
+  modo?: AssistantMode,
+): Promise<ApiChatResponse> {
   return requestJson<ApiChatResponse>('/api/chat', {
     method: 'POST',
-    body: JSON.stringify({ mensaje }),
+    body: JSON.stringify({
+      mensaje,
+      ...(topK !== undefined ? { topK } : {}),
+      ...(modo ? { modo } : {}),
+    }),
   });
 }
 
 export async function assistantStatusApi(): Promise<AssistantStatusResponse> {
   return requestJson<AssistantStatusResponse>('/api/assistant/status');
+}
+
+export async function setAssistantModeApi(
+  mode: AssistantMode,
+): Promise<AssistantStatusResponse> {
+  return requestJson<AssistantStatusResponse>('/api/assistant/mode', {
+    method: 'POST',
+    body: JSON.stringify({ mode }),
+  });
 }
 
 export async function refreshAiCacheApi(): Promise<{ ok: true; cached_vectors: number }> {
